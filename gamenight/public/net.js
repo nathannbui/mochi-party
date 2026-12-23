@@ -1,0 +1,51 @@
+// Talks to /api/state: everyone polls for scores, and the host saves with the PIN.
+{
+  const API = '/api/state', PK = 'gamenight-pin';
+  let pin = ''; try { pin = localStorage.getItem(PK) || ''; } catch {}
+  let writes = 0, inflight = 0;
+  const net = (window.net = { host: !!pin, error: '', onchange() {}, onlogout() {}, onplays() {}, plays: {}, seats: [], off: 0, link: location.origin, login, logout });
+  const setError = e => { if (net.error !== e) { net.error = e; net.onchange(); } };
+  async function post(body, p) {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-pin': encodeURIComponent(p) }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.error || 'Couldn’t reach the scoreboard.'), { status: r.status });
+  }
+  // each phone gets its own secret, so nobody else can send scores under that name
+  let token = ''; try { token = localStorage.getItem('gamenight-token') || ''; } catch {}
+  if (!token) { token = [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem('gamenight-token', token); } catch {} }
+  net.player = (i, what) => post({ player: { i, token, ...what } }, '');
+  net.free = i => post({ free: i }, pin);
+  net.reset = () => post({ reset: 1 }, pin);
+  async function login(p) { await post({ check: true }, p); pin = p; net.host = true; try { localStorage.setItem(PK, p); } catch {} }
+  function logout() { pin = ''; net.host = false; try { localStorage.removeItem(PK); } catch {} }
+  const db = {
+    doc: path => ({ async set(data) {
+      inflight++; writes++;
+      try { await post({ id: path.split('/')[1], data }, pin); setError(''); }
+      catch (e) { if (e.status === 401) { logout(); net.onlogout(); } setError(e.message); throw e; }
+      finally { inflight--; writes++; }
+    } }),
+    collection: () => ({ onSnapshot(cb) {
+      let last = '', timer;
+      async function poll() {
+        clearTimeout(timer);
+        const at = writes, sent = Date.now();
+        if (!document.hidden || !last) try {
+          const r = await fetch(API, { cache: 'no-store' }), j = await r.json().catch(() => ({}));
+          if (!r.ok || !j.docs) throw new Error(j.error || 'Can’t reach the scoreboard. Trying again…');
+          setError('');
+          const text = JSON.stringify(j.docs);
+          net.plays = j.plays || {}; net.seats = j.seats || []; net.off = j.now - (sent + Date.now()) / 2;
+          // skip an answer that was already on its way when a score was saved
+          if (at === writes && !inflight) { if (text !== last || !last) { last = text; cb({ metadata: { fromCache: false }, docs: Object.entries(j.docs).map(([id, d]) => ({ id, data: () => d })) }); } }
+          else last = 'stale';
+          if (last !== 'stale') net.onplays();
+        } catch (e) { setError(e instanceof TypeError ? 'No internet. Trying again…' : e.message); }
+        clearTimeout(timer); timer = setTimeout(poll, 2000);
+      }
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+      poll();
+    } }),
+  };
+  window.claude = { use: async n => (n === 'db' ? db : null) };
+}
