@@ -21,8 +21,9 @@
   net.late = n => post({ late: n }, '');
   net.hostWheel = m => post({ wheel: m }, pin);
   net.phrases = list => post({ phrases: list || true }, pin).then(j => j.phrases);
-  net.free = i => post({ free: i }, pin);
-  net.reset = () => post({ reset: 1 }, pin);
+  net.join = (name, av) => post({ player: { token, join: { name, av } } }, '').then(j => j.i);
+  net.guest = g => post({ guest: g }, pin).then(j => j.i);
+  net.reset = all => post({ reset: all ? 'all' : 'scores' }, pin);
   async function login(p) { await post({ check: true }, p); pin = p; net.host = true; try { localStorage.setItem(PK, p); } catch {} }
   function logout() { pin = ''; net.host = false; try { localStorage.removeItem(PK); } catch {} }
   const db = {
@@ -51,8 +52,9 @@
           else last = 'stale';
           if (last !== 'stale') { net.plays = j.plays || {}; net.seats = j.seats || []; if (!j.wheel || !net.wheel || j.wheel.id !== net.wheel.id || j.wheel.n >= net.wheel.n) net.wheel = j.wheel; net.onplays(); }
         } catch (e) { setError(e instanceof TypeError ? 'No internet. Trying again…' : e.message); }
-        clearTimeout(timer); timer = setTimeout(poll, net.wheel ? 900 : 2000);
+        clearTimeout(timer); timer = setTimeout(poll, net.wheel ? 900 : 1500);
       }
+      net.refresh = () => poll();
       document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
       poll();
     } }),
