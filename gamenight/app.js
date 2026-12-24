@@ -29,9 +29,12 @@ const G = Object.fromEntries(LIB.map(g => [g.id, g])), PTS = [5, 3, 2], MAXP = 1
 
 // ---------- state: S is the shared night; everything below it is only about this screen
 let S = {}, open = false, GAMES = [], P = [];
-let role = '', me = -1, sheet = null, form = {}, formOf = '', editing = '', quit = false, sending = false, pick = null, av = null, nm = '', cat = 'all', mode = '', guess = '', forThem = false, phr = null;
-try { me = +(localStorage.getItem('gn3-me') ?? -1); } catch {}
-const keepMe = i => { me = i; try { i < 0 ? localStorage.removeItem('gn3-me') : localStorage.setItem('gn3-me', i); } catch {} };
+let role = '', me = -1, sheet = null, form = {}, formOf = '', editing = '', quit = false, sending = false, pick = null, av = null, nm = '', cat = 'all', mode = '', guess = '', forThem = false, phr = null, evn = null, ef = {};
+// each game night remembers who you are on this phone
+const meKey = () => (evn === 'main' ? 'gn3-me' : 'gn3-me:' + evn);
+// another game night was opened: forget everything about the last one, so nothing carries over
+function switchNight() { evn = net.e; me = -1; try { me = +(localStorage.getItem(meKey()) ?? -1); } catch {} S = {}; dirty.clear(); busy.clear(); sheet = null; form = {}; formOf = ''; quit = false; pick = null; av = null; nm = ''; mode = ''; guess = ''; forThem = false; phr = null; undo = null; $('toast').hidden = true; }
+const keepMe = i => { me = i; try { i < 0 ? localStorage.removeItem(meKey()) : localStorage.setItem(meKey(), i); } catch {} };
 const clone = o => JSON.parse(JSON.stringify(o ?? {})), has = x => x !== undefined && x !== null && x !== '';
 const srv = () => Date.now() + net.off, fresh = () => Date.now().toString(36);
 const name = i => S.players?.names?.[i] || 'Player', face = i => S.players?.av?.[i] ?? i % FACES;
@@ -108,9 +111,9 @@ const nextGame = () => GAMES.find(g => !points(g.id));
 // ---------- saving (host only): newest value wins, one write at a time per document
 const dirty = new Set(), busy = new Set(); let db = null;
 async function push(id) {
-  if (!db || !net.host || busy.has(id) || !dirty.has(id)) return; busy.add(id); dirty.delete(id);
-  try { await db.doc('night/' + id).set(clone(S[id])); } catch { dirty.add(id); busy.delete(id); if (net.host) setTimeout(() => push(id), 3000); return; }
-  busy.delete(id); if (dirty.has(id)) push(id);
+  if (!db || !net.host || busy.has(id) || !dirty.has(id)) return; busy.add(id); dirty.delete(id); const at = evn;
+  try { await db.doc('night/' + id).set(clone(S[id])); } catch { if (at !== evn) return; dirty.add(id); busy.delete(id); if (net.host) setTimeout(() => push(id), 3000); return; }
+  if (at !== evn) return; busy.delete(id); if (dirty.has(id)) push(id);
 }
 function put(id, o) { if (!net.host) return; S = { ...S, [id]: o }; sync(); dirty.add(id); push(id); }
 function change(g, fn) { const o = clone(res(g)); o.v ??= {}; fn(o); put(g, o); }
@@ -122,6 +125,11 @@ function takePlays() {
   if (n.length) change(g, o => { o.got ??= {}; for (const r of n) { const p = net.plays[field(g, r.k)]; o.v[r.k] = clone(p.v); o.got[r.k] = sig(p.v) + (p.back || 0); } });
 }
 const mineNow = (g, k) => { const d = res(g), p = net.plays[field(g, k)]; if (p && (p.back || 0) === (d.back?.[k] || 0) && sig(p.v) + (p.back || 0) !== d.got?.[k]) return p.v; return score(g, val(g, k)) === null ? null : val(g, k); };
+
+// ---------- the game nights, each with its own date, players and scores
+const tonight = () => net.events.find(e => e.id === net.e) || { n: 'Christmas Game Night', d: '' };
+const ymd = (t = new Date()) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+function day(d) { if (!d) return ''; const t = new Date(d + 'T12:00'); return t.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', ...(t.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }); }
 
 // ---------- small pieces
 const pic = (i, c = '') => `<span class="pic ${c}" style="background-image:url(p${face(i)}.png)"></span>`;
@@ -159,7 +167,7 @@ function draft(g) {
 
 // ================= choosing what this screen is
 function chooseUI() {
-  return `<main class="screen choose" data-k="choose"><div class="hero"><img src="s/party.jpg" alt=""></div><h1>Christmas Game Night</h1><p>What is this screen for?</p>
+  return `<main class="screen choose" data-k="choose"><div class="hero"><img src="s/party.jpg" alt=""></div><h1>${E(tonight().n)}</h1>${tonight().d ? `<p class="day">${day(tonight().d)}</p>` : ''}<p>What is this screen for?</p>
   <button class="opt gold" data-a="role" data-r="join">${ic('phone')}<span>I’m playing<small>Join on this phone</small></span></button>
   <button class="opt" data-a="role" data-r="host">${ic('crown')}<span>I’m the host<small>Run the games and check scores</small></span></button>
   <button class="opt" data-a="role" data-r="tv">${ic('tv')}<span>This is the TV<small>Show the game to everyone</small></span></button></main>`;
@@ -168,7 +176,7 @@ function chooseUI() {
 const joined = () => me >= 0 && P.includes(me) && net.seats.includes(me);
 function joinUI(edit) {
   const used = P.filter(i => i !== me).map(face), a = av ?? (edit ? face(me) : [...Array(FACES).keys()].find(x => !used.includes(x)) ?? 0);
-  return `<div class="card join"><h1>${edit ? 'Change your look' : 'Join the party'}</h1><form id="joinform"><label for="nm">Your name</label><input id="nm" data-nm="1" maxlength="18" autocomplete="given-name" placeholder="Type your name" value="${E(nm || (edit ? name(me) : ''))}">
+  return `<div class="card join">${edit ? '' : `<p class="lab">${E(tonight().n)}${tonight().d ? `<br>${day(tonight().d)}` : ''}</p>`}<h1>${edit ? 'Change your look' : 'Join the party'}</h1><form id="joinform"><label for="nm">Your name</label><input id="nm" data-nm="1" maxlength="18" autocomplete="given-name" placeholder="Type your name" value="${E(nm || (edit ? name(me) : ''))}">
   <p class="lab">Pick your character</p><div class="picks" role="group" aria-label="Characters">${[...Array(FACES).keys()].map(x => `<button type="button" data-a="face" data-f="${x}" aria-pressed="${x === a}" aria-label="Character ${x + 1}" ${used.includes(x) ? 'disabled' : ''}><span class="pic" style="background-image:url(p${x}.png)"></span></button>`).join('')}</div>
   <button class="btn gold" ${sending ? 'disabled' : ''}>${edit ? 'Save' : 'I’m in'}</button></form>${edit ? '' : link('role', 'Go back', 'data-r=""')}</div>`;
 }
@@ -212,7 +220,7 @@ function timeLine(g) { return G[g].t ? `<div class="line"><span>${G[g].k === WHE
 function stageHost(s) {
   const g = cur(), x = G[g];
   if (s === 'lobby') { const n = nextGame();
-    return [`<section class="card tix"><h1>Get everyone in</h1><p>Each person scans this and types their own name.</p><div class="qr">${qr()}</div><p class="url">${E(url())}</p></section>
+    return [`<button class="card row" data-a="sheet" data-s="nights"><span><b>${E(tonight().n)}</b><small>${day(tonight().d) || 'No date yet'}</small></span><em>Change</em></button><section class="card tix"><h1>Get everyone in</h1><p>Each person scans this and types their own name.</p><div class="qr">${qr()}</div><p class="url">${E(url())}</p></section>
     <h2>${P.length ? `${P.length} player${P.length === 1 ? '' : 's'}` : 'No players yet'}</h2><div class="guests">${P.map(guestTile).join('')}${P.length < MAXP ? `<button class="guest add" data-a="sheet" data-s="add">${ic('plus')}<b>Add</b><small>No phone needed</small></button>` : ''}</div>${joined() ? '' : btn('sheet', 'I’m playing too', 'soft', 'data-s="self"')}
     <button class="card row" data-a="sheet" data-s="games"><span><b>${GAMES.length} games tonight</b><small>${E(GAMES.slice(0, 3).map(g => g.n).join(', '))}${GAMES.length > 3 ? ' and more' : ''}</small></span><em>Change</em></button>`,
     btn('begin', P.length < 2 ? 'Waiting for 2 players' : totals().n ? `Continue with ${n ? n.n : 'the results'}` : 'Start game night', 'gold', P.length < 2 ? 'disabled' : '')]; }
@@ -242,7 +250,7 @@ function stageHost(s) {
 // ================= sheets that slide up over the page
 function sheetUI() {
   if (!sheet) return ''; const s = sheet.s; let h = '';
-  if (s === 'menu') h = `<h1>Menu</h1><div class="list"><button data-a="sheet" data-s="players">Players<em>${P.length}</em></button><button data-a="sheet" data-s="games">Games and order<em>${GAMES.length}</em></button><button data-a="sheet" data-s="scores">Scores</button><button data-a="sheet" data-s="phrases">Fortune Wheel phrases</button><button data-a="sheet" data-s="tvhelp">Set up the TV</button><button data-a="sheet" data-s="reset">Start over</button><button data-a="signout">Sign out as host</button></div>`;
+  if (s === 'menu') h = `<h1>Menu</h1><div class="list"><button data-a="sheet" data-s="nights">Game nights<em>${net.events.length}</em></button><button data-a="sheet" data-s="players">Players<em>${P.length}</em></button><button data-a="sheet" data-s="games">Games and order<em>${GAMES.length}</em></button><button data-a="sheet" data-s="scores">Scores</button><button data-a="sheet" data-s="phrases">Fortune Wheel phrases</button><button data-a="sheet" data-s="tvhelp">Set up the TV</button><button data-a="sheet" data-s="reset">Start over</button><button data-a="signout">Sign out as host</button></div>`;
   if (s === 'tvhelp') h = `<h1>Set up the TV</h1><ol class="steps"><li>On the TV or a laptop plugged into it, open <b>${E(url())}</b></li><li>Choose <b>This is the TV</b></li><li>That’s it. The TV follows along by itself.</li></ol>`;
   if (s === 'players') h = `<h1>Players</h1><div class="guests">${P.map(guestTile).join('')}${P.length < MAXP ? `<button class="guest add" data-a="sheet" data-s="add">${ic('plus')}<b>Add</b><small>No phone needed</small></button>` : ''}</div><div class="qr sm">${qr()}</div><p class="url">${E(url())}</p>`;
   if (s === 'add') h = `<h1>Add someone without a phone</h1><p>You’ll type in their scores for them.</p><form id="addform"><label for="addnm">Their name</label><input id="addnm" maxlength="18" autocomplete="off" placeholder="Name"><p class="err" id="addmsg" role="alert"></p><button class="btn gold">Add them</button></form>`;
@@ -253,7 +261,19 @@ function sheetUI() {
   if (s === 'reset') h = `<h1>Start over?</h1><p>This can’t be undone.</p>${btn('wipe', 'Clear scores, keep players', 'soft')}${btn('wipe', 'Clear everything', 'red', 'data-all="1"')}`;
   if (s === 'phrases') h = phrasesUI();
   if (s === 'games') h = gamesUI();
+  if (s === 'nights') h = nightsUI();
+  if (s === 'night') h = nightUI(sheet.i);
+  if (s === 'ndel') { const e = net.events.find(e => e.id === sheet.i); h = e ? `<h1>Delete ${E(e.n)}?</h1><p>Its players and scores go too. This can’t be undone.</p>${btn('ndrop', 'Delete it', 'red')}${btn('sheet', 'Keep it', 'soft', 'data-s="nights"')}` : '<h1>Already deleted</h1>'; }
   return `<div class="shade" data-a="close"></div><section class="sheet" role="dialog" aria-modal="true" data-k="s-${s}${sheet.i ?? ''}${sheet.k ?? ''}"><button class="x" data-a="close" aria-label="Close">${ic('x')}</button>${h}</section>`;
+}
+function nightsUI() {
+  const now = ymd(), by = (a, b) => a.d.localeCompare(b.d), next = net.events.filter(e => !e.d || e.d >= now).sort(by), past = net.events.filter(e => e.d && e.d < now).sort((a, b) => by(b, a));
+  const list = l => `<ol class="order">${l.map(e => `<li data-k="n${e.id}"><span>${E(e.n)}<small>${e.d === now ? 'Today, ' : ''}${day(e.d) || 'No date yet'}</small></span>${e.id === net.e ? '<em>Open now</em>' : `<button class="btn soft sm" data-a="nopen" data-i="${e.id}">Open</button>`}<button class="x2" data-a="sheet" data-s="night" data-i="${e.id}" aria-label="Edit ${E(e.n)}">${ic('pencil')}</button></li>`).join('')}</ol>`;
+  return `<h1>Game nights</h1><p>Each one has its own players and scores. The TV and every phone follow the one that’s open.</p>${next.length ? list(next) : ''}${past.length ? `<h2>Past</h2>${list(past)}` : ''}${btn('sheet', `${ic('plus')} Add a game night`, 'gold', 'data-s="night"')}`;
+}
+function nightUI(id) {
+  const e = net.events.find(e => e.id === id); if (id && !e) return '<h1>That game night was deleted</h1>';
+  return `<h1>${e ? 'Edit game night' : 'Add a game night'}</h1><form id="nightform"><label for="evn">Name</label><input id="evn" data-ef="n" maxlength="32" autocomplete="off" placeholder="Like New Year’s Eve" value="${E(ef.n ?? e?.n ?? '')}"><label for="evd">Date</label><input id="evd" data-ef="d" type="date" value="${E(ef.d ?? e?.d ?? '')}"><p class="err" id="addmsg" role="alert"></p><button class="btn gold">${e ? 'Save' : 'Add it'}</button></form>${e ? (e.id === net.e ? '' : btn('sheet', 'Delete this game night', 'soft', `data-s="ndel" data-i="${e.id}"`)) : '<p class="fine">It starts with the same games and wheel phrases as the one that’s open now.</p>'}`;
 }
 function gamesUI() {
   const up = GAMES.filter(g => !points(g.id)), now = cur() && !points(cur()) && S.live?.step ? cur() : null, rest = LIB.filter(g => !GAMES.includes(g) && (cat === 'all' || g.c === cat));
@@ -339,7 +359,7 @@ function tvUI() { const s = step(); return `<div id="tv"><div class="stage" id="
 const scan = () => `<div class="scan">${qr()}<p>Scan to join<b>${E(url())}</b></p></div>`;
 function stageTv(s) {
   const g = cur(), x = G[g], many = P.length > 8 ? 'many' : '';
-  if (s === 'lobby') return `<div class="lob"><div class="sign">${BULBS(1060, 420, 60)}<h1>Christmas Game Night</h1></div><div class="ticket"><div class="qr">${qr()}</div><div><h2>Scan to join</h2><p>Point your phone’s camera here, then type your name.</p><b>${E(url())}</b></div></div><div class="crowd ${many}">${P.map(i => `<span data-k="c${i}">${pic(i)}<b>${E(name(i))}</b></span>`).join('') || '<p>Who’s in first?</p>'}</div></div>`;
+  if (s === 'lobby') return `<div class="lob"><div class="sign">${BULBS(1060, 420, 60)}<div><h1 class="${tonight().n.length > 21 ? 'long' : ''}">${E(tonight().n)}</h1>${tonight().d ? `<p>${day(tonight().d)}</p>` : ''}</div></div><div class="ticket"><div class="qr">${qr()}</div><div><h2>Scan to join</h2><p>Point your phone’s camera here, then type your name.</p><b>${E(url())}</b></div></div><div class="crowd ${many}">${P.map(i => `<span data-k="c${i}">${pic(i)}<b>${E(name(i))}</b></span>`).join('') || '<p>Who’s in first?</p>'}</div></div>`;
   if (s === 'final') { const { L, tie } = totals();
     return tie ? `<div class="duel"><h1>Tied for ${tie[0].pl === 1 ? '1st' : '2nd'}!</h1><div class="crowd">${tie.map(l => `<span>${pic(l.i)}<b>${E(name(l.i))}</b></span>`).join('')}</div><p>One last round of Straw Suck Up decides it.</p></div>` : `<div class="conf">${CONF}</div><div class="champ"><div class="sun"></div>${pic(L[0].i, 'huge')}<h1>${E(name(L[0].i))}</h1><p>wins the grand prize with ${L[0].t} points</p><div class="up2">${pic(L[1].i)}<span><b>${E(name(L[1].i))}</b> gets the runner-up gift</span></div></div><div class="panel side ${many}"><h2>Final scores</h2>${lead()}</div>`; }
   if (s === 'results') { const R = ranked(g), top = [1, 2, 3].map(p => R.filter(r => r.pl === p && r.pts)), pod = [top[1][0], top[0][0], top[2][0]].map((r, i) => r ? `<div class="pod p${r.pl}" data-k="pd${r.k}">${faces(r)}<b>${E(label(r))}</b><small>${E(words(g, r.v))}</small><div><strong>+${r.pts}</strong></div></div>` : '').join('');
@@ -444,7 +464,7 @@ async function wact(m, i) { try { i !== undefined && i !== '' ? await net.hostWh
 const setOn = on => put('setup', { ...S.setup, on });
 const ACT = {
   role(d) { setRole(d.r); }, close() { if (sheet?.s === 'edit') form = {}; sheet = null; av = null; nm = ''; draw(); },
-  sheet(d) { sheet = { s: d.s, i: d.i }; av = null; nm = ''; if (d.s === 'phrases') loadPhr(); draw(); document.querySelector('.sheet')?.scrollTo(0, 0); },
+  sheet(d) { sheet = { s: d.s, i: d.i }; av = null; nm = ''; ef = {}; if (d.s === 'phrases') loadPhr(); draw(); document.querySelector('.sheet')?.scrollTo(0, 0); },
   face(d) { av = +d.f; draw(); },
   // a player's own score
   mquit() { quit = !quit; draw(); }, mgive() { sendMine({ give: 1 }); }, msend() { sendMine(draft(cur())); },
@@ -474,6 +494,9 @@ const ACT = {
   cat(d) { cat = d.c; draw(); }, gon(d) { setOn([...GAMES.map(g => g.id), d.g]); if (S.live?.step === 'final') live({ step: null, g: null }); draw(); toast(`${G[d.g].n} added`); },
   goff(d) { const b = clone(S.setup); setOn(GAMES.map(g => g.id).filter(x => x !== d.g)); draw(); toast(`${G[d.g].n} taken out`, () => put('setup', b)); },
   gnext(d) { const o = GAMES.map(g => g.id).filter(x => x !== d.g), busy = cur() && !points(cur()) && S.live?.step && S.live.step !== 'intro' ? cur() : null, at = busy ? o.indexOf(busy) + 1 : o.findIndex(id => !points(id)); o.splice(at < 0 ? o.length : at, 0, d.g); setOn(o); if (S.live?.step === 'intro') startGame(d.g); draw(); toast(`${G[d.g].n} is next`); },
+  // game nights
+  async nopen(d) { const was = net.e, e = net.events.find(e => e.id === d.i), go = async id => { await net.event({ open: id }); await net.refresh(); }; await guard(async () => { await go(d.i); sheet = null; if (e) toast(`${e.n} is open`, () => go(was).catch(oops)); }); },
+  async ndrop() { const i = sheet.i; await guard(async () => { await net.event({ drop: i }); await net.refresh(); sheet = { s: 'nights' }; toast('Deleted'); }); },
   // people
   async gdrop() { const i = +sheet.i, n = name(i); await guard(async () => { await net.guest({ i, remove: 1 }); S.players = { ...S.players, off: [...(S.players.off || []), i] }; sync(); sheet = null; if (i === me) keepMe(-1); toast(`${n} removed`, () => net.guest({ i, restore: 1 }).then(net.refresh).catch(oops)); net.refresh?.(); }); },
   async gfree() { const i = +sheet.i; await guard(async () => { await net.guest({ i, free: 1 }); net.seats = net.seats.filter(x => x !== i); sheet = null; toast(`${name(i)} can join again with the same name`); }); },
@@ -490,7 +513,7 @@ const ACT = {
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled && (open || b.dataset.a === 'role')) ACT[b.dataset.a]?.(b.dataset); });
 document.addEventListener('input', e => {
   const d = e.target.dataset, v = e.target.value;
-  if (d.nm) nm = v; else if (d.guess) guess = v;
+  if (d.ef) ef[d.ef] = v; else if (d.nm) nm = v; else if (d.guess) guess = v;
   else if (d.m) { if (v === '' || +v < 0 || isNaN(+v)) delete form[d.m]; else form[d.m] = d.m === 's' ? Math.round(+v * 10) / 10 : Math.floor(+v); draw(); }
 });
 document.addEventListener('change', e => { const d = e.target.dataset; if (d.ph !== undefined && phr?.[d.ph]) { phr[d.ph][d.w] = e.target.value; savePhr(); } });
@@ -502,6 +525,7 @@ document.addEventListener('submit', async e => {
     return guard(async () => { const i = await net.join(n, a), p = clone(S.players); p.names ??= []; p.av ??= []; p.off ??= []; p.names[i] = n; p.av[i] = a; p.off = p.off.filter(x => x !== i); S.players = p; sync(); if (!net.seats.includes(i)) net.seats = [...net.seats, i]; keepMe(i); av = null; nm = ''; sheet = null; net.refresh?.(); }); }
   const say = t => { const m = $('addmsg') || $('pinmsg'); if (m) m.textContent = t; }, msg = x => (x instanceof TypeError ? 'No internet. Try again.' : x.message);
   if (id === 'pinform') { const p = $('pin').value.trim(); if (!p) return; try { await net.login(p); blur(); for (const d of dirty) push(d); draw(); } catch (x) { say(msg(x)); } }
+  if (id === 'nightform') { const n = $('evn').value.trim(), d = $('evd').value, i = sheet.i; if (!n) return say('Give it a name first.'); if (!d) return say('Pick a date first.'); if (sending) return; sending = true; try { await net.event({ save: { id: i, n, d } }); blur(); await net.refresh(); sheet = { s: 'nights' }; ef = {}; toast(i ? 'Saved' : `${n} added`); } catch (x) { say(msg(x)); } sending = false; draw(); return; }
   if (id === 'addform') { const n = $('addnm').value.trim(); if (!n) return; try { await net.guest({ add: n }); blur(); sheet = null; net.refresh?.(); toast(`${n} added`); draw(); } catch (x) { say(msg(x)); } }
   if (id === 'nameform') { const n = $('gnm').value.trim(); try { await net.guest({ i: +sheet.i, name: n }); blur(); sheet = null; net.refresh?.(); draw(); } catch (x) { say(msg(x)); } }
 });
@@ -518,6 +542,7 @@ net.onchange = () => { if (open) draw(); else if (net.error) $('app').innerHTML 
 net.onlogout = () => draw(); net.onplays = () => { if (open) { takePlays(); draw(); } };
 db = await window.claude.use('db');
 db.collection('night').onSnapshot(q => {
+  if (net.e !== evn) switchNight(); document.title = tonight().n;
   const n = {}; q.docs.forEach(d => { if (!dirty.has(d.id) && !busy.has(d.id)) n[d.id] = d.data(); }); for (const id of [...dirty, ...busy]) if (S[id]) n[id] = S[id];
   S = n; sync(); const f = res(cur()).r + ':' + cur(); if (f !== formOf) { formOf = f; if (!sheet) form = {}; quit = false; }
   if (!open) { open = true; const h = location.hash.slice(1); role = ['join', 'host', 'tv'].includes(h) ? h : net.host ? 'host' : joined() ? 'join' : ''; }
