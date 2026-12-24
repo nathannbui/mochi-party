@@ -29,7 +29,7 @@ const ROOT = 'gamenight3', EVENTS = ROOT + ':events'; // EVENTS holds the list o
 const FIRST = 'main', keyOf = id => (id === FIRST ? ROOT : `${ROOT}:e:${id}`);
 const night = new AsyncLocalStorage(), key = () => night.getStore(); // the game night this request is about
 const DUO = new Set(['toss', 'candy', 'pants', 'hum']);
-const GAMES = new Set(['scoop', 'stack', 'spoon', 'runway', 'straw', 'match', 'balloon', 'fish', 'mitten', 'cookie', 'shake', 'bells', 'wrap', 'wheel', ...DUO]);
+const GAMES = new Set(['scoop', 'stack', 'spoon', 'runway', 'straw', 'match', 'balloon', 'fish', 'mitten', 'cookie', 'shake', 'bells', 'wrap', 'wheel', 'quiz', ...DUO]);
 const IDS = new Set(['players', 'tiebreak', 'live', 'setup', ...GAMES]);
 const MAX_PLAYERS = 16, SLOTS = 60, FACES = 16; // people at once, people over the night, characters
 const MAX_WRONG = 30; // wrong PINs per home network every 5 minutes (guests on your wifi share this)
@@ -198,6 +198,63 @@ const join = (token, { name, av }) => guests(async (p, all) => {
 });
 const act = (i, m) => withWheel(w => { if (!w) return { error: 'The wheel hasn’t started.' }; const error = move(w, i, m, Date.now()); return error ? { error } : { w }; });
 
+// ---- Christmas Quiz. The right answer stays here until the question closes.
+// a: the choices, right one first. They are shuffled each time a question is asked.
+const QUESTIONS = [
+  { t: 'Which reindeer has a glowing red nose?', a: ['Rudolph', 'Dasher', 'Comet', 'Blitzen'] },
+  { t: 'What is Frosty the Snowman’s nose made of?', a: ['A button', 'A carrot', 'A candy cane', 'A cherry'] },
+  { t: 'Which ballet has the Sugar Plum Fairy?', a: ['The Nutcracker', 'Swan Lake', 'Giselle', 'Coppélia'] },
+  { t: 'What did my true love give me on the fifth day of Christmas?', a: ['Gold rings', 'French hens', 'Swans a-swimming', 'Lords a-leaping'] },
+  { t: 'Where does the Grinch try to steal Christmas?', a: ['Whoville', 'Bedford Falls', 'Halloween Town', 'The North Pole'] },
+  { t: 'In Home Alone, which city does Kevin’s family fly to?', a: ['Paris', 'London', 'Rome', 'Miami'] },
+  { t: 'What language is “Feliz Navidad”?', a: ['Spanish', 'Italian', 'French', 'Portuguese'] },
+  { t: 'How do you say Merry Christmas in Vietnamese?', a: ['Giáng Sinh vui vẻ', 'Chúc mừng năm mới', 'Chúc ngủ ngon', 'Cảm ơn'] },
+];
+const READ_MS = 3500, GRACE = 700; // time to read before the answers show; slack for slow phones
+const quizKey = (q, i) => `a:${q.id}:${q.num}:${i}`;
+const askable = all => { const l = all.questions ? parse(all.questions) : QUESTIONS; return l.filter((q, i) => l.findIndex(x => x.t === q.t) === i); };
+// everything is worked out from the saved answers, so many people can answer at the same moment
+function quizNow(all, now) {
+  const q = parse(all['q:state']); if (!q) return null;
+  const p = { names: [], off: [], ...parse(all.players) }, wait = here(p).filter(i => q.who.includes(i)), picks = {}, tally = {};
+  for (const i of here(p)) { const a = parse(all[quizKey(q, i)]); if (a) picks[i] = a.c; }
+  const open = !q.shut && now < q.at + q.sec * 1000 + GRACE && !(wait.length && wait.every(i => i in picks));
+  for (const [k, v] of Object.entries(all)) {
+    const [a, id, n, i] = k.split(':'); if (a !== 'a' || id !== q.id || (open && +n === q.num)) continue;
+    const x = parse(v); if (x.c === q.keys[n - 1]) { tally[i] ??= { n: 0, ms: 0 }; tally[i].n++; tally[i].ms += x.ms; }
+  }
+  const more = askable(all).filter(x => !q.used.includes(x.t)).length;
+  return { id: q.id, num: q.num, total: q.num + more, more, sec: q.sec, at: q.at, t: q.t, a: q.a, open, picked: Object.keys(picks).map(Number), tally, ...(open ? {} : { right: q.keys[q.num - 1], picks }) };
+}
+async function answer(i, m) {
+  const all = await readAll(), now = Date.now(), q = quizNow(all, now);
+  if (!q || q.id !== m.id || q.num !== m.num || !q.open) return { error: 'Too late, that question is closed.' };
+  if (now < q.at - 300) return { error: 'Wait for the answers to show.' };
+  if (!Number.isInteger(m.c) || !(m.c in q.a)) return { error: 'Pick one of the answers.' };
+  if (!here({ names: [], off: [], ...parse(all.players) }).includes(i)) return { error: 'That player isn’t on the list.' };
+  // the first answer counts
+  await redis('HSETNX', key(), quizKey(q, i), JSON.stringify({ c: m.c, ms: Math.max(0, now - q.at) }));
+  return {};
+}
+const runQuiz = m => locked(async () => {
+  const all = await readAll(), now = Date.now(), old = parse(all['q:state']), view = quizNow(all, now), same = old && old.id === m.id;
+  if (m.shut) { if (same && old.num === m.num && view.open) await redis('HSET', key(), 'q:state', JSON.stringify({ ...old, shut: 1 })); return {}; }
+  if (typeof m.id !== 'string' || !m.id) return { error: 'Bad quiz data' };
+  if (same && old.num !== m.num) return {}; // a second tap on Next
+  if (same && view.open) return { error: 'This question is still open.' };
+  const who = here({ names: [], off: [], ...parse(all.players) }), used = same ? old.used : [], x = askable(all).find(q => !used.includes(q.t));
+  if (!who.length) return { error: 'Add players first.' };
+  if (!x) return { error: 'No questions left. Add one first.' };
+  if (!same) { const stale = Object.keys(all).filter(k => k.startsWith('a:')); if (stale.length) await redis('HDEL', key(), ...stale); }
+  const a = [...x.a]; for (let i = a.length - 1; i > 0; i--) { const j = randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  await redis('HSET', key(), 'q:state', JSON.stringify({ id: m.id, num: used.length + 1, sec: Math.min(120, Math.max(10, +m.sec || 20)), at: now + READ_MS, who, t: x.t, a, used: [...used, x.t], keys: [...(same ? old.keys : []), a.indexOf(x.a[0])] }));
+  return {};
+});
+const line = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+function cleanQuestions(l) {
+  return l.slice(0, 200).map(q => ({ t: line(q?.t, 120), a: (Array.isArray(q?.a) ? q.a : []).map(x => line(x, 40)).filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 4) })).filter(q => q.t && q.a.length > 1);
+}
+
 // ---- the game nights: a name and a date each. Every screen follows the one that is open.
 const MAX_EVENTS = 40;
 const listEvents = all => { const l = Object.entries(all).filter(([k]) => k.startsWith('e:')).map(([k, v]) => ({ id: k.slice(2), ...parse(v) })); return l.length ? l : [{ id: FIRST, n: 'Christmas Game Night', d: '' }]; };
@@ -217,8 +274,8 @@ async function changeEvent(m, { now, list }) {
     if (id) { if (!list.some(x => x.id === id)) return { error: 'That game night was deleted.' }; await save({ id, n, d }); return { id }; }
     if (list.length >= MAX_EVENTS) return { error: 'That’s a lot of game nights. Delete an old one first.' };
     const made = randomBytes(5).toString('hex');
-    // start with the open night's game list and wheel phrases, but no players or scores
-    const [setup, phrases] = await redis('HMGET', keyOf(now), 'setup', 'phrases'), copy = [...(setup ? ['setup', setup] : []), ...(phrases ? ['phrases', phrases] : [])];
+    // start with the open night's game list, wheel phrases and quiz questions, but no players or scores
+    const keep = ['setup', 'phrases', 'questions'], had = await redis('HMGET', keyOf(now), ...keep), copy = keep.flatMap((k, i) => (had[i] ? [k, had[i]] : []));
     if (copy.length) await redis('HSET', keyOf(made), ...copy);
     if (list.length === 1) await save(list[0]); // the first one is only written down once there is a second
     await save({ id: made, n, d });
@@ -247,7 +304,7 @@ export default async function handler(req, res) {
         else if (k.startsWith('s:')) seats.push(+k.slice(2));
         else if (k.startsWith('p:' + live)) plays[k.slice(2)] = parse(v);
       }
-      const data = { site: SITE, e, events, docs, plays, seats, wheel: live === 'wheel:' ? shown(parse(all.wheel)) : null }, h = sha(JSON.stringify(data)).slice(0, 12);
+      const data = { site: SITE, e, events, docs, plays, seats, wheel: live === 'wheel:' ? shown(parse(all.wheel)) : null, quiz: live === 'quiz:' ? quizNow(all, Date.now()) : null }, h = sha(JSON.stringify(data)).slice(0, 12);
       const had = new URL(req.url, 'http://x').searchParams.get('h');
       return res.status(200).json(had === h ? { now: Date.now(), h, same: 1 } : { now: Date.now(), h, ...data });
     }
@@ -266,14 +323,15 @@ export default async function handler(req, res) {
 async function write(req, body, nights, { no, ok, reply }) {
 
   if (body.player) {
-    const { i, token, play, wheel, join: j } = body.player;
+    const { i, token, play, wheel, quiz, join: j } = body.player;
     if (j && typeof token === 'string' && token.length >= 16 && token.length <= 80) { const r = await join(token, j); return r.error ? no(409, r.error) : ok(r); }
     if (!Number.isInteger(i) || i < 0 || i >= SLOTS || typeof token !== 'string' || token.length < 16 || token.length > 80) return no(400, 'Bad player');
     const seat = 's:' + i;
     if ((await redis('HGET', key(), seat)) !== sha(token)) return no(403, 'You were signed out. Join again.');
     if (wheel) return reply(await act(i, wheel));
+    if (quiz) return reply(await answer(i, quiz));
     const { g, r } = play || {};
-    if (!GAMES.has(g) || g === 'wheel') return no(400, 'Bad score data');
+    if (!GAMES.has(g) || g === 'wheel' || g === 'quiz') return no(400, 'Bad score data');
     const [game, live] = await get(g, 'live');
     if (!game || !live || live.g !== g || game.done || game.r !== r) return no(409, 'That game is closed.');
     const row = rowOf(g, game, i), v = clean(play.v);
@@ -313,8 +371,8 @@ async function write(req, body, nights, { no, ok, reply }) {
     });
     return r.error ? no(409, r.error) : ok(r);
   }
-  if (body.reset) { // scores only, or everyone too; phrases and the game list stay
-    const old = Object.keys(await readAll()).filter(k => !['phrases', 'setup'].includes(k) && (body.reset === 'all' || !(k === 'players' || k.startsWith('s:'))));
+  if (body.reset) { // scores only, or everyone too; phrases, questions and the game list stay
+    const old = Object.keys(await readAll()).filter(k => !['phrases', 'questions', 'setup'].includes(k) && (body.reset === 'all' || !(k === 'players' || k.startsWith('s:'))));
     if (old.length) await redis('HDEL', key(), ...old);
     return ok();
   }
@@ -325,6 +383,11 @@ async function write(req, body, nights, { no, ok, reply }) {
     }
     return ok({ phrases: (await get('phrases'))[0] || PHRASES });
   }
+  if (body.questions) {
+    if (Array.isArray(body.questions)) await redis('HSET', key(), 'questions', JSON.stringify(cleanQuestions(body.questions)));
+    return ok({ questions: (await get('questions'))[0] || QUESTIONS });
+  }
+  if (body.quiz) return reply(await (Number.isInteger(body.quiz.for) ? answer(body.quiz.for, body.quiz) : runQuiz(body.quiz)));
   if (body.wheel) {
     const m = body.wheel;
     if (Number.isInteger(m.for)) return reply(await act(m.for, m)); // the host plays for someone without a phone

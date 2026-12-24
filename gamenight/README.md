@@ -32,6 +32,11 @@ Only the host approves scores. **Send back** lets that player enter it again.
 **Menu** has the players, the game list and order, scores, the wheel's phrases, and Start over.
 Fortune Wheel: phones never receive the hidden phrase. The starter phrases are in api/state.mjs, so add your own in the app if players might read this code.
 
+## Christmas Quiz
+
+Add it from **Menu > Games and order**. Write your own questions in **Menu > Quiz questions**: a question, the right answer and one to three wrong ones.
+Your newest questions are asked first. Phones never receive the right answer until the question closes.
+
 ## More than one game night
 
 **Menu > Game nights** has a list of dates. Tap **Add a game night**, give it a name and pick a date, then tap **Open** when you want to play it.
