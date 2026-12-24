@@ -23,14 +23,18 @@ Do steps 3 and 4 above, then run `npx vercel --prod` again.
 
 ## At the party
 
-1. Your phone: open the link, tap I'm the host, enter the PIN and add everyone's names (up to 16). Tap This is me on yours.
-2. Games tab: pick tonight's games. Tap Play next to change the order.
-3. TV: open the link, tap This is the TV, then Full screen.
-4. Everyone scans the code and picks their name. Tap Start game 1.
+1. **TV:** open the link on the TV or a laptop plugged into it, and choose **This is the TV**.
+2. **Your phone:** open the link, choose **I'm the host** and enter the PIN. Tap **I'm playing too** if you are.
+3. **Everyone else:** scan the code on the TV, type a name and pick a character. For someone without a phone, tap **Add** on the host's phone.
+4. Tap **Start game night**. From there the gold button at the bottom is always the next step.
 
-Only the host approves scores. Tap Send back if one looks wrong. The next game stays locked until every score is approved.
-Change a game's time with - and + under the clock, before you press Start.
-Fortune Wheel: tap See or add phrases to edit the list. Phones never receive the hidden phrase. The starter phrases are in api/state.mjs, so add your own in the app if players might read this code.
+Only the host approves scores. **Send back** lets that player enter it again.
+**Menu** has the players, the game list and order, scores, the wheel's phrases, and Start over.
+Fortune Wheel: phones never receive the hidden phrase. The starter phrases are in api/state.mjs, so add your own in the app if players might read this code.
 
-Wrong name or new phone: Players tab, Free up, then they pick again.
-No phone: type their score on the host phone. On the wheel, the host phone gets their controls.
+## Files
+
+- `index.html`, `app.js`, `app.css`, `tv.css`: the three views (player, host, TV)
+- `net.js`: talks to the server
+- `api/state.mjs`: the server, including the wheel
+- `s/`: game animations and stills, `p0.png` to `p15.png`: characters, `f/`: fonts (OFL licensed)

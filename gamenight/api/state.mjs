@@ -23,11 +23,11 @@ const PIN = tidy(process.env.HOST_PIN);
 // the public address, so the QR code never points at a deployment link that asks for a Vercel login
 const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL || '';
 // everything lives in one hash, so each refresh costs a single database command
-const KEY = 'gamenight2';
+const KEY = 'gamenight3';
 const DUO = new Set(['toss', 'candy', 'pants', 'hum']);
 const GAMES = new Set(['scoop', 'stack', 'spoon', 'runway', 'straw', 'match', 'balloon', 'fish', 'mitten', 'cookie', 'shake', 'bells', 'wrap', 'wheel', ...DUO]);
 const IDS = new Set(['players', 'tiebreak', 'live', 'setup', ...GAMES]);
-const MAX_PLAYERS = 16;
+const MAX_PLAYERS = 16, SLOTS = 60, FACES = 16; // people at once, people over the night, characters
 const MAX_WRONG = 30; // wrong PINs per home network every 5 minutes (guests on your wifi share this)
 
 class Setup extends Error {}
@@ -73,8 +73,8 @@ function clean(v) {
 }
 
 // ---- Fortune Wheel. The phrase stays here: phones only ever get the letters found so far.
-const SEGS = [900, 300, 500, 'lose', 400, 700, 250, 600, 'bankrupt', 350, 800, 450, 1000, 300, 550, 650]; // same list as index.html
-const SPIN_MS = 4200, VOWEL = 250, BONUS = 500;
+const SEGS = [500, 900, 700, 'bankrupt', 650, 300, 800, 'lose', 550, 350, 1000, 450, 600, 750, 'bankrupt', 400, 850, 250, 700, 950]; // same list as app.js
+const SPIN_MS = 5200, VOWEL = 250, BONUS = 500;
 const PHRASES = [
   { t: 'What’s the plan?', h: 'Question' },
   { t: 'Lam vay', h: 'Vietnamese' },
@@ -124,7 +124,7 @@ function move(w, i, m, now) {
     const seg = randomInt(SEGS.length), step = 360 / SEGS.length, at = w.spin?.to || 0;
     const aim = ((360 - (seg + 0.5) * step + (randomInt(61) - 30) / 100 * step) % 360 + 360) % 360;
     w.before = { turn: w.turn, cash: allCash(w) };
-    w.spin = { from: at % 360, to: 360 * (4 + randomInt(3)) + aim, at: now, dur: SPIN_MS, seg };
+    w.spin = { from: at % 360, to: 360 * (4 + randomInt(2)) + aim, at: now, dur: SPIN_MS, seg };
     w.settle = now + SPIN_MS + 500;
     const hit = SEGS[seg];
     if (hit === 'bankrupt') { w.round[i] = 0; w.msg = { k: 'bankrupt', i }; nextTurn(w, now, w.settle); }
@@ -159,16 +159,42 @@ function move(w, i, m, now) {
 }
 const pause = ms => new Promise(r => setTimeout(r, ms));
 // one change at a time, so two taps can't both count
-async function withWheel(fn) {
-  for (let n = 0; ; n++) { if (await redis('SET', KEY + ':lock', '1', 'NX', 'PX', '3000')) break; if (n > 12) throw new Setup('The wheel is busy. Try again.'); await pause(120); }
-  try {
-    const [w, list] = await get('wheel', 'phrases');
-    const out = await fn(w, list || PHRASES);
-    if (out.error) return out;
-    if (out.w) { out.w.n = (w?.n || 0) + 1; await redis('HSET', KEY, 'wheel', JSON.stringify(out.w)); }
-    return { wheel: shown(out.w || w) };
-  } finally { await redis('DEL', KEY + ':lock').catch(() => {}); }
+async function locked(fn) {
+  for (let n = 0; ; n++) { if (await redis('SET', KEY + ':lock', '1', 'NX', 'PX', '3000')) break; if (n > 16) throw new Setup('Lots of people are tapping at once. Try again.'); await pause(90 + randomInt(80)); }
+  try { return await fn(); } finally { await redis('DEL', KEY + ':lock').catch(() => {}); }
 }
+const withWheel = fn => locked(async () => {
+  const [w, list] = await get('wheel', 'phrases');
+  const out = await fn(w, list || PHRASES);
+  if (out.error) return out;
+  if (out.w) { out.w.n = (w?.n || 0) + 1; await redis('HSET', KEY, 'wheel', JSON.stringify(out.w)); }
+  return { wheel: shown(out.w || w) };
+});
+// ---- the guest list. names[i], av[i] (character) and off (people who left) stay in step.
+const tidyName = n => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 18);
+const here = p => p.names.map((_, i) => i).filter(i => !p.off.includes(i));
+const face = (p, want, i) => { const used = here(p).filter(x => x !== i).map(x => p.av[x]); if (Number.isInteger(want) && want >= 0 && want < FACES && !used.includes(want)) return want; for (let a = 0; a < FACES; a++) if (!used.includes(a)) return a; return 0; };
+const guests = fn => locked(async () => {
+  const all = await readAll(), p = { names: [], av: [], off: [], ...parse(all.players) };
+  const out = await fn(p, all);
+  if (!out.error) await redis('HSET', KEY, 'players', JSON.stringify(p));
+  return out;
+});
+function addGuest(p, name, want) {
+  if (here(p).length >= MAX_PLAYERS || p.names.length >= SLOTS) return -1;
+  const i = p.names.length; p.names.push(name); p.av.push(0); p.av[i] = face(p, want, i); return i;
+}
+const join = (token, { name, av }) => guests(async (p, all) => {
+  name = tidyName(name); if (!name) return { error: 'Type your name first.' };
+  const mine = here(p).find(i => all['s:' + i] === sha(token));
+  const same = here(p).find(i => i !== mine && p.names[i].toLowerCase() === name.toLowerCase());
+  if (same !== undefined && (mine !== undefined || all['s:' + same])) return { error: `Someone is already called ${name}. Add a letter or two.` };
+  let i = mine ?? same;
+  if (i === undefined) { i = addGuest(p, name, av); if (i < 0) return { error: 'The party is full (16 players).' }; }
+  p.names[i] = name; p.av[i] = face(p, Number.isInteger(av) ? av : p.av[i], i);
+  await redis('HSET', KEY, 's:' + i, sha(token));
+  return { i };
+});
 const act = (i, m) => withWheel(w => { if (!w) return { error: 'The wheel hasn’t started.' }; const error = move(w, i, m, Date.now()); return error ? { error } : { w }; });
 
 export default async function handler(req, res) {
@@ -194,16 +220,11 @@ export default async function handler(req, res) {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
 
     if (body.player) {
-      const { i, token, claim, play, wheel } = body.player;
-      if (!Number.isInteger(i) || i < 0 || i >= MAX_PLAYERS || typeof token !== 'string' || token.length < 16 || token.length > 80) return no(400, 'Bad player');
+      const { i, token, play, wheel, join: j } = body.player;
+      if (j && typeof token === 'string' && token.length >= 16 && token.length <= 80) { const r = await join(token, j); return r.error ? no(409, r.error) : ok(r); }
+      if (!Number.isInteger(i) || i < 0 || i >= SLOTS || typeof token !== 'string' || token.length < 16 || token.length > 80) return no(400, 'Bad player');
       const seat = 's:' + i;
-      if (claim) {
-        const [names] = await get('players');
-        if (!names?.names?.[i]?.trim() || names.off?.includes(i)) return no(409, 'That name isn’t on the list any more.');
-        if (await redis('HSETNX', KEY, seat, sha(token))) return ok();
-        return (await redis('HGET', KEY, seat)) === sha(token) ? ok() : no(409, 'Someone already picked that name. Ask the host to free it up.');
-      }
-      if ((await redis('HGET', KEY, seat)) !== sha(token)) return no(403, 'The host freed up your name. Pick it again.');
+      if ((await redis('HGET', KEY, seat)) !== sha(token)) return no(403, 'You were signed out. Join again.');
       if (wheel) return reply(await act(i, wheel));
       const { g, r } = play || {};
       if (!GAMES.has(g) || g === 'wheel') return no(400, 'Bad score data');
@@ -233,9 +254,20 @@ export default async function handler(req, res) {
       return no(401, 'That PIN isn’t right.');
     }
     if (body.check) return ok();
-    if (Number.isInteger(body.free)) { await redis('HDEL', KEY, 's:' + body.free); return ok(); }
-    if (body.reset) {
-      const old = Object.keys(await readAll()).filter(k => k.startsWith('p:') || k === 'wheel');
+    if (body.guest) {
+      const g = body.guest, r = await guests(async p => {
+        if (g.add) { const n = tidyName(g.add); if (!n) return { error: 'Type a name first.' }; if (here(p).some(i => p.names[i].toLowerCase() === n.toLowerCase())) return { error: `${n} is already on the list.` }; const i = addGuest(p, n); return i < 0 ? { error: 'The party is full (16 players).' } : { i }; }
+        if (!Number.isInteger(g.i) || !(g.i in p.names)) return { error: 'That player isn’t on the list.' };
+        if (g.name !== undefined) { const n = tidyName(g.name); if (!n) return { error: 'Type a name first.' }; p.names[g.i] = n; }
+        if (g.remove) { if (!p.off.includes(g.i)) p.off.push(g.i); await redis('HDEL', KEY, 's:' + g.i); }
+        if (g.restore) { p.off = p.off.filter(i => i !== g.i); p.av[g.i] = face(p, p.av[g.i], g.i); }
+        if (g.free) await redis('HDEL', KEY, 's:' + g.i);
+        return { i: g.i };
+      });
+      return r.error ? no(409, r.error) : ok(r);
+    }
+    if (body.reset) { // scores only, or everyone too; phrases and the game list stay
+      const old = Object.keys(await readAll()).filter(k => !['phrases', 'setup'].includes(k) && (body.reset === 'all' || !(k === 'players' || k.startsWith('s:'))));
       if (old.length) await redis('HDEL', KEY, ...old);
       return ok();
     }
@@ -252,7 +284,7 @@ export default async function handler(req, res) {
       return reply(await withWheel((w, list) => {
         const now = Date.now();
         if (m.next) {
-          const order = [...new Set(m.order)].filter(i => Number.isInteger(i) && i >= 0 && i < MAX_PLAYERS), fresh = !w || w.id !== m.id;
+          const order = [...new Set(m.order)].filter(i => Number.isInteger(i) && i >= 0 && i < SLOTS), fresh = !w || w.id !== m.id;
           const used = fresh ? [] : w.used, p = list.find(p => !used.includes(p.t));
           if (!fresh && w.phase !== 'solved') return { error: 'Finish this phrase first.' };
           if (!order.length) return { error: 'Add players first.' };
@@ -267,7 +299,7 @@ export default async function handler(req, res) {
       }));
     }
     const text = JSON.stringify(body.data);
-    if (!IDS.has(body.id) || typeof body.data !== 'object' || !body.data || text.length > 20000) return no(400, 'Bad score data');
+    if (!IDS.has(body.id) || body.id === 'players' || typeof body.data !== 'object' || !body.data || text.length > 20000) return no(400, 'Bad score data');
     await redis('HSET', KEY, body.id === 'wheel' ? 'd:wheel' : body.id, text);
     return ok();
   } catch (e) {
