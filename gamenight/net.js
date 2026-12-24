@@ -36,6 +36,7 @@
           setError('');
           const text = JSON.stringify(j.docs);
           net.plays = j.plays || {}; net.seats = j.seats || []; net.off = j.now - (sent + Date.now()) / 2;
+          if (j.site) net.link = 'https://' + j.site;
           // skip an answer that was already on its way when a score was saved
           if (at === writes && !inflight) { if (text !== last || !last) { last = text; cb({ metadata: { fromCache: false }, docs: Object.entries(j.docs).map(([id, d]) => ({ id, data: () => d })) }); } }
           else last = 'stale';

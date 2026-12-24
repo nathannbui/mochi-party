@@ -20,7 +20,7 @@ input{background:var(--deep);border:2px solid #3c7a6d;border-radius:12px;min-hei
 [hidden]{display:none!important}
 .guest #t-play,.guest #t-players,.guest #t-tv,#t-host,.guest [data-a=tb],.guest [data-a=untb],.guest .tie .clock,.guest .tie .tap,body:not(.guest) #t-me{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body>
+</style></head><body class="guest">
 <style>
 header{display:flex;align-items:center;gap:12px;padding:10px max(16px,4vw);min-height:58px}
 header h1{font-size:22px;flex:1;display:flex;align-items:center;gap:10px}header h1 .pic{width:36px;height:36px}
@@ -34,7 +34,7 @@ main{max-width:1240px;margin:auto;padding:20px max(16px,4vw) 110px}
 <header><h1 id="who">Game night</h1><nav aria-label="Views"><button id="t-play" data-a="tab" data-v="play">Play</button><button id="t-me" data-a="tab" data-v="me">My game</button><button id="t-board" data-a="tab" data-v="board">Scores</button><button id="t-tv" data-a="tab" data-v="tv">TV</button><button id="t-host" data-a="tab" data-v="host">Host</button><button id="t-players" data-a="tab" data-v="players">Players</button></nav></header>
 <p id="save" role="status">Opening the scores…</p>
 <style>
-#strip{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;max-width:460px;padding:2px 0 22px}
+#strip{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;max-width:460px;padding:2px 0 22px}
 #strip button{min-height:40px;padding:0;border-radius:12px;color:var(--soft);font-weight:800}
 #strip button.d{background:#2a7364;color:var(--ink)}#strip button[aria-current=true]{background:var(--gold);color:var(--dark)}#strip button:disabled{background:none;box-shadow:inset 0 0 0 2px #1d5548;opacity:1;color:#5f9a8c}
 .cols{display:grid;gap:28px}
@@ -64,7 +64,7 @@ button[aria-pressed=true]{background:var(--gold);color:var(--dark)}
 .turns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}.rev.no{color:#ffb3b8}.rev.ok,.rev.host{color:var(--gold)}
 .job,.sentbox{width:100%;background:var(--deep);border-radius:20px;padding:18px;display:grid;gap:8px}.job b,.sentbox b{font:400 34px/1.1 'Lilita One','Trebuchet MS',sans-serif}.job{box-shadow:inset 0 0 0 2px var(--gold)}.job .go{width:auto!important;min-height:56px!important;font-size:18px!important}.job .btns button{flex:1}.sentbox.ok,.sentbox.host{background:#17524a}.sentbox.no{background:#7a151c}
 .me .k{color:var(--gold);font-weight:800;margin-bottom:-16px}.me .rule{margin:0}.num.big{justify-content:center}.num.big input{width:130px;font-size:44px;min-height:76px}.num.big button{width:76px;min-height:76px;font-size:40px}.tm{font:400 84px/1 'Lilita One','Trebuchet MS',sans-serif;font-variant-numeric:tabular-nums}.tm small{font-size:30px}.me #tvc{font:400 84px/1 'Lilita One','Trebuchet MS',sans-serif}.stop.big{width:100%;min-height:110px;font-size:34px}.me .tries{width:100%}.pick small{color:var(--soft)}
-#tv .out:hover,#tv .out:focus-within{opacity:1}#tv .on .w.s{background:var(--up)}#tv .on .w.bad{background:var(--red)}.seat{grid-column:2;display:flex;align-items:center;gap:8px;font-size:15px;color:var(--soft)}.seat button{min-height:40px;padding:4px 8px}.qrbox{display:flex;align-items:center;gap:16px;background:var(--deep);border-radius:18px;padding:14px;margin-bottom:16px}.qrbox svg{width:120px;height:120px;background:#fff;border-radius:12px;padding:8px;flex:none}.qrbox p{overflow-wrap:anywhere}
+#tv .out:hover,#tv .out:focus-within{opacity:1}#tv .on .w.s{background:var(--up)}#tv .on .w.bad{background:var(--red)}.seat{grid-column:2;display:flex;align-items:center;gap:8px;font-size:15px;color:var(--soft)}.seat button{min-height:40px;padding:4px 8px}.qrbox{display:flex;align-items:center;gap:16px;background:var(--deep);border-radius:18px;padding:14px;margin-bottom:16px}.qrbox svg{width:min(56vw,230px);height:auto;background:#fff;border-radius:14px;flex:none}.qrbox{flex-direction:column;text-align:center}.qrbox p{overflow-wrap:anywhere}
 .links{display:flex;gap:6px;margin-top:20px}.links button{font-size:15px;color:#8fb8ab}
 .me{max-width:440px;margin:3vh auto 0;display:grid;gap:22px;text-align:center;justify-items:center}.me h2{font-size:clamp(34px,9vw,46px)}.me .pic{width:120px;height:120px}.me img{width:100%;border-radius:22px;display:block}.me .go{width:100%;min-height:66px;font-size:24px}
 .pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}.pick button{display:grid;justify-items:center;gap:8px;padding:12px 6px;font-weight:800;overflow-wrap:anywhere}.pick .pic{width:72px;height:72px}
@@ -75,8 +75,8 @@ button[aria-pressed=true]{background:var(--gold);color:var(--dark)}
 #tv .pane{position:relative;min-height:0}#tv .pane .tc{position:absolute;left:50%;bottom:2.5vh;transform:translateX(-50%);background:#0a2c26e8;border-radius:28px;padding:.08em .3em .04em;min-width:2.2em;text-align:center}
 #tv .tc{font:400 clamp(70px,11vw,200px)/1 'Lilita One','Trebuchet MS',sans-serif;font-variant-numeric:tabular-nums}#tv .tc.last{color:var(--gold)}#tv .tc.end{color:#ff8087}
 #tv .lead .l{padding-block:clamp(6px,1.1vh,14px)}#tv .lead .n{font-size:clamp(18px,2vw,32px)}#tv .lead .pts{font-size:clamp(28px,3vw,50px)}#tv .row .n{font-size:clamp(18px,1.9vw,30px)}
-#tv .out{opacity:.35;position:absolute;right:14px;top:14px;display:flex;gap:8px;z-index:2}#tv .out button{background:#0a2c26cc}
-#tv .join{display:flex;align-items:center;gap:18px}#tv .join svg{width:clamp(110px,12vw,190px);height:auto;background:#fff;border-radius:14px;padding:8px;flex:none}#tv .join p{font-weight:800;overflow-wrap:anywhere}
+#tv .out{opacity:.6;position:absolute;right:14px;top:14px;display:flex;gap:8px;z-index:2}#tv .out button{background:#0a2c26cc}
+#tv .join{display:flex;align-items:center;gap:18px}#tv .join svg{width:clamp(200px,21vw,380px);height:auto;background:#fff;border-radius:16px;flex:none}#tv .corner{position:absolute;left:2vw;top:2vw;background:#0a2c26e8;border-radius:22px;padding:14px}#tv .corner .join{flex-direction:column;gap:8px}#tv .corner svg{width:clamp(170px,16vw,300px)}#tv .corner p{font-size:clamp(14px,1.2vw,20px);max-width:none;text-align:center}#tv .join p{font-weight:800;overflow-wrap:anywhere}
 #tv .on{display:flex;flex-wrap:wrap;gap:10px}#tv .on span.w{display:flex;align-items:center;gap:8px;padding:6px 16px 6px 6px;border-radius:40px;background:var(--deep);font-weight:800;font-size:clamp(16px,1.5vw,24px)}#tv .on .w.y{background:var(--gold);color:var(--dark)}#tv .on .pic{width:44px;height:44px}
 @media(max-width:800px){#tv,#tv.wide{grid-template-columns:minmax(0,1fr);align-content:start}#tv img.sc{height:44vh;order:-1}#tv .t{justify-content:start}}
 .lead{display:grid;gap:10px}
@@ -104,11 +104,12 @@ const $=i=>document.getElementById(i), E=s=>String(s??'').replace(/[&<>"']/g,c=>
 const COUNT='count',TIME='time',MATCH='match';
 const GAMES=[
  {id:'scoop',n:'Cup Hand Scoop',s:'Scoop',k:COUNT,u:'cotton balls',r:'Start the timer. When it ends, count the cotton balls on each plate.'},
- {id:'stack',n:'Ornament Stack',s:'Stack',k:TIME,drops:1,r:'Start the clock, then tap Stop when a player finishes. Each drop adds 5 seconds. Stop everyone at 2 minutes.'},
+ {id:'stack',n:'Ornament Stack',s:'Stack',k:TIME,drops:1,cups:1,r:'Start the clock, then tap Stop when a player finishes. Each drop adds 5 seconds. Stop everyone at 2 minutes.'},
  {id:'spoon',n:'Blindfold Scoop',s:'Spoon',k:COUNT,u:'cotton balls',r:'Start the timer. When it ends, count the cotton balls in each bowl.'},
  {id:'runway',n:'Runway Race',s:'Runway',k:TIME,r:'Start the clock, then tap Stop when a player pulls in their whole runway.'},
  {id:'straw',n:'Straw Suck Up',s:'Straw',k:COUNT,u:'cotton balls',r:'Start the timer. When it ends, count the cotton balls on each plate.'},
  {id:'match',n:'Mix and Match',s:'Match',k:MATCH,r:'After each try, tap how many of the 5 items are in the right spot. Highest total wins.'},
+ {id:'balloon',n:'Balloon Cup Stack',s:'Balloon',k:TIME,cups:1,r:'Start the clock, then tap Stop when a player has stacked all their cups. No hands. Stop everyone at 2 minutes.'},
  {id:'toss',n:'Blind Toss',s:'Toss',k:COUNT,duo:1,u:'catches',r:'Start the timer. When it ends, count the cotton balls in each bucket.'},
  {id:'candy',n:'Candy Cane Drop',s:'Candy',k:TIME,duo:1,r:'Start the clock, then tap Stop when a team gets the candy cane in the bottle.'}];
 const G=Object.fromEntries(GAMES.map(g=>[g.id,g])), P=[0,1,2,3,4,5], SOLO=[5,3,2,1,1,1], TEAM=[5,3,2];
@@ -119,12 +120,12 @@ const name=i=>(S.players?.names?.[i]||'').trim()||'Player '+(i+1);
 const res=g=>S[g]||{};
 const rows=g=>G[g].duo?(res(g).teams||[]).map((t,i)=>({k:'t'+i,p:t})):P.map(i=>({k:'p'+i,p:[i]}));
 const val=(g,k)=>res(g).v?.[k]||{};
-const WIN={scoop:'Most in 60 seconds',stack:'Lowest time, +5 seconds per drop,',spoon:'Most in 60 seconds',runway:'Fastest',straw:'Most in 60 seconds',match:'Most right over 3 tries',toss:'Most catches in 60 seconds',candy:'Fastest team'};
-const REAL={scoop:'Put a cup over each hand. Scoop cotton balls from the pile onto your plate.',stack:'Balance the ornament on a cup and stack it down the row.',spoon:'Put on a blindfold. Use a spoon to scoop cotton balls into your bowl.',runway:'Sit with your feet on the wrapping paper. Pull it all in using only your feet.',straw:'Suck a cotton ball onto your straw. Carry it to your plate and let go.',match:'Copy the hidden order of 5 items. You get 3 tries.',toss:'The front player is blindfolded and tosses cotton balls back. The partner catches them in a bucket.',candy:'Tie the yarn between you and lower the candy cane into the bottle.'};
+const WIN={scoop:'Most in 60 seconds',stack:'Lowest time, +5 seconds per drop,',spoon:'Most in 60 seconds',runway:'Fastest',straw:'Most in 60 seconds',match:'Most right over 3 tries',balloon:'Fastest',toss:'Most catches in 60 seconds',candy:'Fastest team'};
+const REAL={scoop:'Put a cup over each hand. Scoop cotton balls from the pile onto your plate.',stack:'Balance the ornament on a cup and stack it down the row.',spoon:'Put on a blindfold. Use a spoon to scoop cotton balls into your bowl.',runway:'Sit with your feet on the wrapping paper. Pull it all in using only your feet.',straw:'Suck a cotton ball onto your straw. Carry it to your plate and let go.',match:'Copy the hidden order of 5 items. You get 3 tries.',balloon:'No hands. Blow up a balloon inside a cup to grab it, lift it and stack it. Keep going until every cup is stacked.',toss:'The front player is blindfolded and tosses cotton balls back. The partner catches them in a bucket.',candy:'Tie the yarn between you and lower the candy cane into the bottle.'};
 let me=-1;try{me=+(localStorage.getItem('gamenight-me')??-1)}catch{}
-// Keep these three the same as api/state.js
+// Keep these three the same as api/state.mjs
 const sig=v=>!v?'':v.out?'x'+(v.c??''):v.t?v.t.join():v.n!==undefined?'n'+v.n:`s${v.s}d${v.d||0}`;
-const SHIFT=[1,2,4,5,1,2];
+const SHIFT=[1,2,4,5,1,2,4];
 const checkers=(g,k)=>{const n=+k.slice(1);return k[0]==='t'?res(g).teams?.[(n+1)%3]||[]:[(n+SHIFT[GAMES.findIndex(x=>x.id===g)])%6]};
 const field=(g,k)=>`${g}:${res(g).r}:${k}`;
 const ands=a=>a.map(name).join(' or ');
@@ -146,11 +147,11 @@ const has=x=>x!==undefined&&x!==null&&x!=='';
 function score(g,k){const v=val(g,k),t=G[g].k;
  if(t===COUNT)return has(v.n)?+v.n:null;
  if(t===MATCH){const a=v.t||[];return [0,1,2].every(i=>has(a[i]))?a[0]+a[1]+a[2]:null}
- if(v.out)return G[g].drops?(has(v.c)?-1e6+ +v.c:null):-1e6;
+ if(v.out)return G[g].cups?(has(v.c)?-1e6+ +v.c:null):-1e6;
  return has(v.s)?-Math.round((+v.s+5*(v.d||0))*10)/10:null}
 function show(g,k){const v=val(g,k),t=G[g].k,x=score(g,k);if(x===null)return'';
  if(t===COUNT)return`${x} ${G[g].u}`;if(t===MATCH)return`${v.t.join(' + ')} = ${x} right`;
- if(v.out)return"Didn’t finish"+(G[g].drops?`, ${v.c} cups`:'');
+ if(v.out)return"Didn’t finish"+(G[g].cups?`, ${v.c} cups`:'');
  return(-x).toFixed(1)+' sec'+(v.d?` with ${v.d} drop${v.d>1?'s':''}`:'')}
 function ranked(g){const R=rows(g).map(r=>({...r,x:score(g,r.k)}));if(!R.length||R.some(r=>r.x===null))return null;
  const T=G[g].duo?TEAM:SOLO;R.forEach(r=>{r.pl=1+R.filter(o=>o.x>r.x).length;r.pts=T[r.pl-1]});return R.sort((a,b)=>a.pl-b.pl)}
@@ -193,24 +194,24 @@ function tick(){tvClock();const c=$('clock');if(!c)return;const down=c.dataset.d
  if(clk.on&&left<=0&&!ended){ended=true;clk.acc=clk.len*1000;clk.on=false;beep(990,.9);try{navigator.vibrate?.(400)}catch{}$('cb').outerHTML=cbtns(true);setLive()}}
 setInterval(tick,100);
 const cbtns=down=>{const s=begun(),fin=down&&el()>=clk.len;return`<div class="btns" id="cb">${fin?'':`<button id="c-go" class="${clk.on?'stop':'go'}" data-a="clock">${clk.on?'Pause':s?'Keep going':'Start'}</button>`}${s?`<button id="c-re" class="${fin?'go':''}" data-a="reclock">${down?'Reset timer':'Reset for next racers'}</button>`:''}</div>`};
-const clockUI=(g,down)=>{if(clk.g!==g)resetClk(g,g==='final'?30:60);return`<section class="clock${down&&el()>=clk.len?' end':''}" id="clock" data-down="${down?1:0}" data-lim="${G[g]?.drops?1:0}" aria-label="${down?'Timer':'Race clock'}"><b id="ct">${clockText(down)}</b>${cbtns(down)}</section>`};
+const clockUI=(g,down)=>{if(clk.g!==g)resetClk(g,g==='final'?30:60);return`<section class="clock${down&&el()>=clk.len?' end':''}" id="clock" data-down="${down?1:0}" data-lim="${G[g]?.cups?1:0}" aria-label="${down?'Timer':'Race clock'}"><b id="ct">${clockText(down)}</b>${cbtns(down)}</section>`};
 
 function rowUI(g,r){const v=val(g,r.k),t=G[g].k,x=score(g,r.k),id=g+'-'+r.k,face=r.p.length>1?`<span class="duo">${r.p.map(pic).join('')}</span>`:pic(r.p[0]),a=`data-g="${g}" data-k="${r.k}"`;
  let h=`<div class="row">${face}<div class="n">${E(label(r))}<small id="${id}-r">${reviewUI(g,r.k)}</small></div>`;
  if(t===COUNT)h+=`<div class="num"><button data-a="step" data-d="-1" ${a} aria-label="One less for ${E(label(r))}">−</button><input id="${id}" data-f="n" ${a} type="number" inputmode="numeric" min="0" max="999" value="${E(v.n)}" placeholder="0" aria-label="Count for ${E(label(r))}"><button data-a="step" data-d="1" ${a} aria-label="One more for ${E(label(r))}">+</button></div>`;
  if(t===TIME){h+=v.out?`<button data-a="out" ${a} aria-pressed="true">Didn’t finish</button>`:has(v.s)?`<div class="num"><input id="${id}" data-f="s" ${a} type="number" inputmode="decimal" step="0.1" min="0" value="${E(v.s)}" aria-label="Seconds for ${E(label(r))}"><button data-a="clr" ${a} aria-label="Clear time for ${E(label(r))}" style="font-size:20px">×</button></div>`:`<button class="stop" data-a="lap" ${a} ${begun()?'':'disabled'}>Stop</button>`;
-  h+=`<div class="more">${G[g].drops&&!v.out?`<button data-a="drop" data-d="1" ${a}>Dropped it: ${v.d||0}</button>${v.d?`<button class="plain" data-a="drop" data-d="-1" ${a}>Take one off</button>`:''}`:''}${v.out&&G[g].drops?`<span>Cups stacked</span><div class="num"><input id="${id}-c" data-f="c" ${a} type="number" inputmode="numeric" min="0" value="${E(v.c)}" aria-label="Cups stacked by ${E(label(r))}"></div>`:''}${v.out||has(v.s)?'':`<button class="plain" data-a="out" ${a}>Didn’t finish</button>`}</div>`}
+  h+=`<div class="more">${G[g].drops&&!v.out?`<button data-a="drop" data-d="1" ${a}>Dropped it: ${v.d||0}</button>${v.d?`<button class="plain" data-a="drop" data-d="-1" ${a}>Take one off</button>`:''}`:''}${v.out&&G[g].cups?`<span>Cups stacked</span><div class="num"><input id="${id}-c" data-f="c" ${a} type="number" inputmode="numeric" min="0" value="${E(v.c)}" aria-label="Cups stacked by ${E(label(r))}"></div>`:''}${v.out||has(v.s)?'':`<button class="plain" data-a="out" ${a}>Didn’t finish</button>`}</div>`}
  if(t===MATCH)h+=`<div class="tries">${[0,1,2].map(i=>`<div><span>Try ${i+1}</span>${[0,1,2,3,5].map(n=>`<button data-a="try" data-i="${i}" data-n="${n}" ${a} aria-pressed="${v.t?.[i]===n}" aria-label="Try ${i+1}: ${n} right">${n}</button>`).join('')}</div>`).join('')}</div>`;
  return h+(state(g,r.k)==='no'?`<div class="more"><button data-a="approve" ${a}>Approve</button>${net.plays[field(g,r.k)]?`<button class="plain" data-a="back" ${a}>Send back</button>`:''}</div>`:'')+'</div>'}
 // a player's own entry form
 function formUI(g){const t=G[g].k,f=form;let h='';
  if(t===COUNT)h=`<p class="rule">How many ${G[g].u}?</p><div class="num big"><button data-a="fstep" data-d="-1" aria-label="One less">−</button><input id="f-n" data-m="n" type="number" inputmode="numeric" min="0" max="999" value="${E(f.n)}" placeholder="0" aria-label="How many ${G[g].u}"><button data-a="fstep" data-d="1" aria-label="One more">+</button></div>`;
  if(t===MATCH)h=`<p class="rule">How many were right?</p><div class="tries">${[0,1,2].map(i=>`<div><span>Try ${i+1}</span>${[0,1,2,3,5].map(n=>`<button data-a="ftry" data-i="${i}" data-n="${n}" aria-pressed="${f.t?.[i]===n}" aria-label="Try ${i+1}: ${n} right">${n}</button>`).join('')}</div>`).join('')}</div>`;
- if(t===TIME)h=(f.out?`<p style="font-size:24px">Didn’t finish</p>${G[g].drops?`<p class="rule">How many cups did you stack?</p><div class="num big"><input id="f-c" data-m="c" type="number" inputmode="numeric" min="0" max="100" value="${E(f.c)}" aria-label="Cups stacked"></div>`:''}`:has(f.s)?`<div class="tm">${(+f.s).toFixed(1)}<small> sec</small></div>`:`<div class="tm" id="tvc" aria-label="Race clock">0.0</div><button class="stop big" data-a="fdone" ${liveEl()?'':'disabled'}>I’m done!</button>${f.ty?`<label class="rule">Seconds <input id="f-s" data-m="ts" type="number" inputmode="decimal" step="0.1" min="0"></label><button data-a="ftime">Use this time</button>`:'<button class="plain" data-a="ftype">Type the time instead</button>'}`)
+ if(t===TIME)h=(f.out?`<p style="font-size:24px">Didn’t finish</p>${G[g].cups?`<p class="rule">How many cups did you stack?</p><div class="num big"><input id="f-c" data-m="c" type="number" inputmode="numeric" min="0" max="100" value="${E(f.c)}" aria-label="Cups stacked"></div>`:''}`:has(f.s)?`<div class="tm">${(+f.s).toFixed(1)}<small> sec</small></div>`:`<div class="tm" id="tvc" aria-label="Race clock">0.0</div><button class="stop big" data-a="fdone" ${liveEl()?'':'disabled'}>I’m done!</button>${f.ty?`<label class="rule">Seconds <input id="f-s" data-m="ts" type="number" inputmode="decimal" step="0.1" min="0"></label><button data-a="ftime">Use this time</button>`:'<button class="plain" data-a="ftype">Type the time instead</button>'}`)
   +(G[g].drops&&!f.out?`<div class="turns"><button data-a="fdrop" data-d="1">Dropped it${f.d?`: ${f.d} (+${f.d*5} sec)`:''}</button>${f.d?'<button class="plain" data-a="fdrop" data-d="-1">Take one off</button>':''}</div>`:'')
   +(f.out||has(f.s)?'<button class="plain" data-a="fundo">Start over</button>':'<button class="plain" data-a="fout">I didn’t finish</button>');
  if(t===TIME&&!f.out&&!has(f.s))return h;return h+`<button class="go" id="f-send" data-a="fsend" ${formOk(g)&&!sending?'':'disabled'}>${sending?'Sending…':'Send my score'}</button>`}
-function formVal(g){const t=G[g].k,f=form;if(t===COUNT)return has(f.n)?{n:+f.n}:null;if(t===MATCH)return[0,1,2].every(i=>has(f.t?.[i]))?{t:f.t}:null;if(f.out)return G[g].drops?(has(f.c)?{out:1,c:+f.c}:null):{out:1};return has(f.s)?{s:+f.s,d:f.d||0}:null}
+function formVal(g){const t=G[g].k,f=form;if(t===COUNT)return has(f.n)?{n:+f.n}:null;if(t===MATCH)return[0,1,2].every(i=>has(f.t?.[i]))?{t:f.t}:null;if(f.out)return G[g].cups?(has(f.c)?{out:1,c:+f.c}:null):{out:1};return has(f.s)?{s:+f.s,d:f.d||0}:null}
 const formOk=g=>!!formVal(g);
 const words=(g,v)=>G[g].k===COUNT?`${v.n} ${G[g].u}`:v.t?`${v.t.join(' + ')} = ${v.t[0]+v.t[1]+v.t[2]} right`:v.out?'Didn’t finish'+(v.c!==undefined?`, ${v.c} cups`:''):`${(v.s+5*(v.d||0)).toFixed(1)} sec`+(v.d?` with ${v.d} drop${v.d>1?'s':''}`:'');
 const current=(g,k)=>{const d=res(g),p=net.plays[field(g,k)];if(p&&(p.back||0)===(d.back?.[k]||0)&&sig(p.v)+p.back!==d.got?.[k])return p.v;return score(g,k)===null?null:val(g,k)};
@@ -220,7 +221,7 @@ function meUI(){const g=S.live?.g,G0=G[g];if(!S.players)return'<div class="me"><
  const over=GAMES.every(x=>points(x.id)),{L}=totals(),l=L.find(l=>l.i===me);
  if(over)return`<div class="me">${pic(me)}<h2>You came ${ord(l.pl)}</h2><p class="rule">${l.t} points</p><button class="go" data-a="tab" data-v="board">See final scores</button></div>`;
  if(!G0||!res(g).r)return`<div class="me">${pic(me)}<h2>Hi, ${E(name(me))}!</h2><p class="rule">You’re in. Your game shows up here when the host starts it.</p></div>`;
- const d=res(g),pt=points(g),i=GAMES.indexOf(G0),top=`<p class="k">Game ${i+1} of 8</p><h2>${G0.n}</h2>`;
+ const d=res(g),pt=points(g),i=GAMES.indexOf(G0),top=`<p class="k">Game ${i+1} of ${GAMES.length}</p><h2>${G0.n}</h2>`;
  if(pt)return`<div class="me">${pic(me)}<h2>+${pt[me]} point${pt[me]>1?'s':''}</h2><p class="rule">You’re in ${ord(l.pl)} with ${l.t}.</p></div>`;
  const mine=rows(g).find(r=>r.p.includes(me));
  if(!mine)return`<div class="me">${top}<p class="rule">The host is drawing teams.</p></div>`;
@@ -228,7 +229,7 @@ function meUI(){const g=S.live?.g,G0=G[g];if(!S.players)return'<div class="me"><
  const jobs=rows(g).filter(r=>checkers(g,r.k).includes(me)).map(r=>{const v=current(g,r.k);if(!v)return`<p class="rule foot2">You’re checking ${E(label(r))} this game.</p>`;const c=net.plays['c:'+field(g,r.k)],did=c?.sig===sig(v)?c:null,hs=res(g).ok?.[r.k]===sig(v);
   return hs||did?`<p class="rule">${hs&&!did?`The host approved ${E(label(r))}.`:did.ok?`You confirmed ${E(label(r))}.`:`You said ${E(label(r))}’s score is wrong. The host will sort it out.`}</p>`:`<div class="job"><p>Check ${E(label(r))}’s score</p><b>${E(words(g,v))}</b><div class="btns"><button class="stop" data-a="judge" data-g="${g}" data-k="${r.k}" data-n="0">That’s wrong</button><button class="go" data-a="judge" data-g="${g}" data-k="${r.k}" data-n="1">It’s right</button></div></div>`}).join('');
  return`<div class="me">${top}${mate!==undefined?`<p class="rule">With ${E(name(mate))}. Only one of you sends the score.</p>`:''}${v?`<div class="sentbox ${x}"><p>${mate===undefined?'Your score':'Your team’s score'}</p><b>${E(words(g,v))}</b><p>${E(x==='sent'?`${ands(checkers(g,mine.k))} is checking`:stateText(g,mine.k))}</p></div>${x==='no'?`${formUI(g)}`:''}`:formUI(g)}${jobs}</div>`}
-function qr(){if(!net.link)return'';let q='';try{const c=qrcode(0,'M');c.addData(net.link);c.make();q=c.createSvgTag({cellSize:4,margin:0,scalable:true})}catch{}return`<div class="join">${q}<p>${E(net.link.replace(/^https?:\/\//,''))}</p></div>`}
+function qr(){if(!net.link)return'';let q='';try{const c=qrcode(0,'M');c.addData(net.link);c.make();q=c.createSvgTag({cellSize:4,margin:16,scalable:true})}catch{}return`<div class="join">${q}<p>${E(net.link.replace(/^https?:\/\//,''))}</p></div>`}
 function tvUI(){const g=S.live?.g,g0=G[g],{L,over,n}=totals(),out=`<div class="out"><button data-a="full">Full screen</button><button data-a="tab" data-v="board">Close</button></div>`,img=(f,a)=>`<img class="sc" src="s/${f}.webp" alt="${a}">`;
  const wrap=(t,r,w)=>`<div id="tv" class="${w||''}">${out}<div class="t">${t}</div>${r}</div>`;
  if(over){const at=p=>L.filter(l=>l.pl===p),tie=at(1).length>1?at(1):at(2).length>1?at(2):null;
@@ -237,7 +238,7 @@ function tvUI(){const g=S.live?.g,g0=G[g],{L,over,n}=totals(),out=`<div class="o
  const d=res(g),R=d.done&&ranked(g),i=GAMES.indexOf(g0);
  if(R)return wrap(`<p class="k">Game ${i+1} results</p><h2 style="font-size:clamp(34px,4.4vw,72px)">${g0.n}</h2><div>${R.map(r=>`<div class="row" style="grid-template-columns:auto 56px minmax(0,1fr) auto"><span class="pl">${ord(r.pl)}</span>${r.p.length>1?`<span class="duo">${r.p.map(pic).join('')}</span>`:pic(r.p[0])}<div class="n">${E(label(r))}<small>${E(show(g,r.k))}</small></div><span class="pts">+${r.pts}</span></div>`).join('')}</div>`,`<div class="t"><h2 style="font-size:clamp(34px,4.4vw,72px)">After ${n} game${n>1?'s':''}</h2>${leadUI()}</div>`,'wide');
  const who=`<div class="on">${rows(g).map(r=>{const x=state(g,r.k);return`<span class="w ${good(x)?'y':x==='no'?'bad':x==='sent'?'s':''}">${r.p.map(pic).join('')}${E(r.p.map(name).join(' and '))}${good(x)?' ✓':x==='no'?': recount':''}</span>`}).join('')}</div>`;
- return wrap(`<p class="k">Game ${i+1} of 8</p><h2>${g0.n}</h2><p>${REAL[g]}</p><p class="k">${WIN[g]} wins</p>${who}`,`<div class="pane">${img(g,'People playing '+g0.n)}${g0.k===MATCH?'':`<div class="tc" id="tvc">${g0.k===COUNT?60:'0.0'}</div>`}</div>`)}
+ return wrap(`<p class="k">Game ${i+1} of ${GAMES.length}</p><h2>${g0.n}</h2><p>${REAL[g]}</p><p class="k">${WIN[g]} wins</p>${who}`,`<div class="pane">${img(g,'People playing '+g0.n)}${net.seats.length<6?`<div class="corner">${qr()}</div>`:''}${g0.k===MATCH?'':`<div class="tc" id="tvc">${g0.k===COUNT?60:'0.0'}</div>`}</div>`)}
 function teamsUI(g){const T=res(g).teams;return`<div class="teams">${T.map((t,j)=>`<div class="team">${t.map(i=>`<button data-a="swap" data-g="${g}" data-p="${i}" aria-pressed="${pick===i}">${pic(i)}${E(name(i))}</button>`).join('')}</div>`).join('')}</div>`}
 function playUI(){const g=G[cur],d=res(cur),R=ranked(cur),i=GAMES.indexOf(g);
  let h=`<div id="strip" role="group" aria-label="Games">${GAMES.map(x=>`<button id="s-${x.id}" aria-label="Game ${GAMES.indexOf(x)+1}, ${x.n}" class="${points(x.id)?'d':''}" data-a="game" data-g="${x.id}" aria-current="${x.id===cur}" ${points(x.id)||x.id===first()?'':'disabled'}>${GAMES.indexOf(x)+1}</button>`).join('')}</div><div class="cols"><div><div class="title"><h2>${g.n}</h2></div>`;
