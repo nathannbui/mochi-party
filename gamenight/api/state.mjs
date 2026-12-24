@@ -1,6 +1,7 @@
 // Shared scores for the game night. Anyone can read. Players send only their own result,
 // and everything else, including approving scores, needs the host PIN.
-import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
 // Accept the settings however they were added: with a prefix, with stray quotes or spaces,
 // or as the redis:// address, which for Upstash holds the same host and token.
@@ -22,8 +23,11 @@ let good = null;
 const PIN = tidy(process.env.HOST_PIN);
 // the public address, so the QR code never points at a deployment link that asks for a Vercel login
 const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL || '';
-// everything lives in one hash, so each refresh costs a single database command
-const KEY = 'gamenight3';
+// everything about a game night lives in one hash, and each refresh costs a single database command
+const ROOT = 'gamenight3', EVENTS = ROOT + ':events'; // EVENTS holds the list of game nights and which one is open
+// each game night has its own hash; the first one keeps the original key, so nothing saved before is lost
+const FIRST = 'main', keyOf = id => (id === FIRST ? ROOT : `${ROOT}:e:${id}`);
+const night = new AsyncLocalStorage(), key = () => night.getStore(); // the game night this request is about
 const DUO = new Set(['toss', 'candy', 'pants', 'hum']);
 const GAMES = new Set(['scoop', 'stack', 'spoon', 'runway', 'straw', 'match', 'balloon', 'fish', 'mitten', 'cookie', 'shake', 'bells', 'wrap', 'wheel', ...DUO]);
 const IDS = new Set(['players', 'tiebreak', 'live', 'setup', ...GAMES]);
@@ -54,12 +58,9 @@ const sha = s => createHash('sha256').update(String(s)).digest('hex');
 const same = (a, b) => timingSafeEqual(Buffer.from(sha(a)), Buffer.from(sha(b)));
 const decode = s => { try { return decodeURIComponent(s || ''); } catch { return ''; } };
 const parse = t => (t ? JSON.parse(t) : null);
-async function readAll() {
-  const flat = (await redis('HGETALL', KEY)) || [], out = {};
-  for (let i = 0; i < flat.length; i += 2) out[flat[i]] = flat[i + 1];
-  return out;
-}
-const get = async (...f) => (await redis('HMGET', KEY, ...f)).map(parse);
+const pairs = flat => { const out = {}; for (let i = 0; i < (flat || []).length; i += 2) out[flat[i]] = flat[i + 1]; return out; };
+const readAll = async () => pairs(await redis('HGETALL', key()));
+const get = async (...f) => (await redis('HMGET', key(), ...f)).map(parse);
 
 const rowOf = (g, game, i) => { if (!DUO.has(g)) return 'p' + i; const j = (game.teams || []).findIndex(t => t.includes(i)); return j < 0 ? '' : 't' + j; };
 const num = (x, max) => (typeof x === 'number' && x >= 0 && x <= max ? x : undefined);
@@ -160,14 +161,14 @@ function move(w, i, m, now) {
 const pause = ms => new Promise(r => setTimeout(r, ms));
 // one change at a time, so two taps can't both count
 async function locked(fn) {
-  for (let n = 0; ; n++) { if (await redis('SET', KEY + ':lock', '1', 'NX', 'PX', '3000')) break; if (n > 16) throw new Setup('Lots of people are tapping at once. Try again.'); await pause(90 + randomInt(80)); }
-  try { return await fn(); } finally { await redis('DEL', KEY + ':lock').catch(() => {}); }
+  for (let n = 0; ; n++) { if (await redis('SET', key() + ':lock', '1', 'NX', 'PX', '3000')) break; if (n > 16) throw new Setup('Lots of people are tapping at once. Try again.'); await pause(90 + randomInt(80)); }
+  try { return await fn(); } finally { await redis('DEL', key() + ':lock').catch(() => {}); }
 }
 const withWheel = fn => locked(async () => {
   const [w, list] = await get('wheel', 'phrases');
   const out = await fn(w, list || PHRASES);
   if (out.error) return out;
-  if (out.w) { out.w.n = (w?.n || 0) + 1; await redis('HSET', KEY, 'wheel', JSON.stringify(out.w)); }
+  if (out.w) { out.w.n = (w?.n || 0) + 1; await redis('HSET', key(), 'wheel', JSON.stringify(out.w)); }
   return { wheel: shown(out.w || w) };
 });
 // ---- the guest list. names[i], av[i] (character) and off (people who left) stay in step.
@@ -177,7 +178,7 @@ const face = (p, want, i) => { const used = here(p).filter(x => x !== i).map(x =
 const guests = fn => locked(async () => {
   const all = await readAll(), p = { names: [], av: [], off: [], ...parse(all.players) };
   const out = await fn(p, all);
-  if (!out.error) await redis('HSET', KEY, 'players', JSON.stringify(p));
+  if (!out.error) await redis('HSET', key(), 'players', JSON.stringify(p));
   return out;
 });
 function addGuest(p, name, want) {
@@ -192,10 +193,44 @@ const join = (token, { name, av }) => guests(async (p, all) => {
   let i = mine ?? same;
   if (i === undefined) { i = addGuest(p, name, av); if (i < 0) return { error: 'The party is full (16 players).' }; }
   p.names[i] = name; p.av[i] = face(p, Number.isInteger(av) ? av : p.av[i], i);
-  await redis('HSET', KEY, 's:' + i, sha(token));
+  await redis('HSET', key(), 's:' + i, sha(token));
   return { i };
 });
 const act = (i, m) => withWheel(w => { if (!w) return { error: 'The wheel hasn’t started.' }; const error = move(w, i, m, Date.now()); return error ? { error } : { w }; });
+
+// ---- the game nights: a name and a date each. Every screen follows the one that is open.
+const MAX_EVENTS = 40;
+const listEvents = all => { const l = Object.entries(all).filter(([k]) => k.startsWith('e:')).map(([k, v]) => ({ id: k.slice(2), ...parse(v) })); return l.length ? l : [{ id: FIRST, n: 'Christmas Game Night', d: '' }]; };
+const readEvents = async () => { const all = pairs(await redis('HGETALL', EVENTS)); return { now: all.now || FIRST, list: listEvents(all) }; };
+// the list and the open game night together, in one command
+const READ = `local m = redis.call('HGETALL', KEYS[1]) local id = '${FIRST}'
+for i = 1, #m, 2 do if m[i] == 'now' then id = m[i + 1] end end
+return { id, m, redis.call('HGETALL', id == '${FIRST}' and ARGV[1] or ARGV[1] .. ':e:' .. id) }`;
+async function readOpen() { const [e, m, all] = await redis('EVAL', READ, '1', EVENTS, ROOT); return { e, events: listEvents(pairs(m)), all: pairs(all) }; }
+const goodDate = d => /^\d{4}-\d\d-\d\d$/.test(d) && !isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
+async function changeEvent(m, { now, list }) {
+  const save = ({ id, n, d }) => redis('HSET', EVENTS, 'e:' + id, JSON.stringify({ n, d }));
+  if (m.save) {
+    const n = String(m.save.n || '').replace(/\s+/g, ' ').trim().slice(0, 32), d = String(m.save.d || ''), id = m.save.id;
+    if (!n) return { error: 'Give it a name first.' };
+    if (!goodDate(d)) return { error: 'Pick a date first.' };
+    if (id) { if (!list.some(x => x.id === id)) return { error: 'That game night was deleted.' }; await save({ id, n, d }); return { id }; }
+    if (list.length >= MAX_EVENTS) return { error: 'That’s a lot of game nights. Delete an old one first.' };
+    const made = randomBytes(5).toString('hex');
+    // start with the open night's game list and wheel phrases, but no players or scores
+    const [setup, phrases] = await redis('HMGET', keyOf(now), 'setup', 'phrases'), copy = [...(setup ? ['setup', setup] : []), ...(phrases ? ['phrases', phrases] : [])];
+    if (copy.length) await redis('HSET', keyOf(made), ...copy);
+    if (list.length === 1) await save(list[0]); // the first one is only written down once there is a second
+    await save({ id: made, n, d });
+    return { id: made };
+  }
+  const id = m.open || m.drop;
+  if (!list.some(x => x.id === id)) return { error: 'That game night was deleted.' };
+  if (m.open) { await redis('HSET', EVENTS, 'now', id); return { id }; }
+  if (id === now) return { error: 'That one is open. Open another one first.' };
+  await redis('HDEL', EVENTS, 'e:' + id); await redis('DEL', keyOf(id));
+  return { id };
+}
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -204,7 +239,7 @@ export default async function handler(req, res) {
   if (!PAIRS.length) return no(503, 'Setup: connect the Upstash database in Vercel, then redeploy.');
   try {
     if (req.method === 'GET') {
-      const all = await readAll(), docs = {}, plays = {}, seats = [];
+      const { e, events, all } = await readOpen(), docs = {}, plays = {}, seats = [];
       const live = parse(all.live)?.g + ':';
       for (const [k, v] of Object.entries(all)) {
         if (IDS.has(k) && k !== 'wheel') docs[k] = parse(v);
@@ -212,99 +247,106 @@ export default async function handler(req, res) {
         else if (k.startsWith('s:')) seats.push(+k.slice(2));
         else if (k.startsWith('p:' + live)) plays[k.slice(2)] = parse(v);
       }
-      const data = { site: SITE, docs, plays, seats, wheel: live === 'wheel:' ? shown(parse(all.wheel)) : null }, h = sha(JSON.stringify(data)).slice(0, 12);
+      const data = { site: SITE, e, events, docs, plays, seats, wheel: live === 'wheel:' ? shown(parse(all.wheel)) : null }, h = sha(JSON.stringify(data)).slice(0, 12);
       const had = new URL(req.url, 'http://x').searchParams.get('h');
       return res.status(200).json(had === h ? { now: Date.now(), h, same: 1 } : { now: Date.now(), h, ...data });
     }
     if (req.method !== 'POST') return no(405, 'Not allowed');
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
-
-    if (body.player) {
-      const { i, token, play, wheel, join: j } = body.player;
-      if (j && typeof token === 'string' && token.length >= 16 && token.length <= 80) { const r = await join(token, j); return r.error ? no(409, r.error) : ok(r); }
-      if (!Number.isInteger(i) || i < 0 || i >= SLOTS || typeof token !== 'string' || token.length < 16 || token.length > 80) return no(400, 'Bad player');
-      const seat = 's:' + i;
-      if ((await redis('HGET', KEY, seat)) !== sha(token)) return no(403, 'You were signed out. Join again.');
-      if (wheel) return reply(await act(i, wheel));
-      const { g, r } = play || {};
-      if (!GAMES.has(g) || g === 'wheel') return no(400, 'Bad score data');
-      const [game, live] = await get(g, 'live');
-      if (!game || !live || live.g !== g || game.done || game.r !== r) return no(409, 'That game is closed.');
-      const row = rowOf(g, game, i), v = clean(play.v);
-      if (!row || !v) return no(400, 'Bad score data');
-      const f = `p:${g}:${r}:${row}`, [old] = await get(f), back = game.back?.[row] || 0;
-      // one try only, unless the host sent it back
-      if (old && old.back === back) return no(409, 'You already sent this score. Ask the host to send it back.');
-      await redis('HSET', KEY, f, JSON.stringify({ v, by: i, back }));
-      return ok();
-    }
-    // any screen may report that a turn ran out; it only counts when the time is really up
-    if (body.late !== undefined) return reply(await withWheel(w => {
-      const now = Date.now();
-      if (!w || w.n !== body.late || !w.deadline || now < w.deadline + 800) return {};
-      w.msg = { k: 'time', i: w.order[w.turn] }; w.settle = now; nextTurn(w, now); return { w };
-    }));
-
-    if (!PIN) return no(503, 'Setup: add HOST_PIN in Vercel, then redeploy.');
-    const ip = String(req.headers['x-forwarded-for'] || 'local').split(',')[0].trim();
-    const wrongKey = `${KEY}:wrong:${ip}`;
-    if (Number(await redis('GET', wrongKey)) >= MAX_WRONG) return no(429, 'Too many wrong PINs. Try again in 5 minutes.');
-    if (!same(decode(req.headers['x-pin']), PIN)) {
-      if ((await redis('INCR', wrongKey)) === 1) await redis('EXPIRE', wrongKey, 300);
-      return no(401, 'That PIN isn’t right.');
-    }
-    if (body.check) return ok();
-    if (body.guest) {
-      const g = body.guest, r = await guests(async p => {
-        if (g.add) { const n = tidyName(g.add); if (!n) return { error: 'Type a name first.' }; if (here(p).some(i => p.names[i].toLowerCase() === n.toLowerCase())) return { error: `${n} is already on the list.` }; const i = addGuest(p, n); return i < 0 ? { error: 'The party is full (16 players).' } : { i }; }
-        if (!Number.isInteger(g.i) || !(g.i in p.names)) return { error: 'That player isn’t on the list.' };
-        if (g.name !== undefined) { const n = tidyName(g.name); if (!n) return { error: 'Type a name first.' }; p.names[g.i] = n; }
-        if (g.remove) { if (!p.off.includes(g.i)) p.off.push(g.i); await redis('HDEL', KEY, 's:' + g.i); }
-        if (g.restore) { p.off = p.off.filter(i => i !== g.i); p.av[g.i] = face(p, p.av[g.i], g.i); }
-        if (g.free) await redis('HDEL', KEY, 's:' + g.i);
-        return { i: g.i };
-      });
-      return r.error ? no(409, r.error) : ok(r);
-    }
-    if (body.reset) { // scores only, or everyone too; phrases and the game list stay
-      const old = Object.keys(await readAll()).filter(k => !['phrases', 'setup'].includes(k) && (body.reset === 'all' || !(k === 'players' || k.startsWith('s:'))));
-      if (old.length) await redis('HDEL', KEY, ...old);
-      return ok();
-    }
-    if (body.phrases) {
-      if (Array.isArray(body.phrases)) {
-        const list = body.phrases.slice(0, 60).map(p => ({ t: String(p?.t || '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60), h: String(p?.h || '').trim().slice(0, 30) })).filter(p => [...p.t].some(isLetter));
-        await redis('HSET', KEY, 'phrases', JSON.stringify(list));
-      }
-      return ok({ phrases: (await get('phrases'))[0] || PHRASES });
-    }
-    if (body.wheel) {
-      const m = body.wheel;
-      if (Number.isInteger(m.for)) return reply(await act(m.for, m)); // the host plays for someone without a phone
-      return reply(await withWheel((w, list) => {
-        const now = Date.now();
-        if (m.next) {
-          const order = [...new Set(m.order)].filter(i => Number.isInteger(i) && i >= 0 && i < SLOTS), fresh = !w || w.id !== m.id;
-          const used = fresh ? [] : w.used, p = list.find(p => !used.includes(p.t));
-          if (!fresh && w.phase !== 'solved') return { error: 'Finish this phrase first.' };
-          if (!order.length) return { error: 'Add players first.' };
-          if (!p) return { error: 'No phrases left. Add one first.' };
-          const sec = Math.min(120, Math.max(10, +m.sec || 30)), turn = used.length % order.length;
-          return { w: { n: 0, id: m.id, sec, order, turn, out: [], money: fresh ? {} : w.money, round: {}, phrase: p.t, hint: p.h, used: [...used, p.t], num: used.length + 1, letters: '', phase: 'spin', value: 0, spin: fresh ? null : { ...w.spin, at: 0 }, settle: now, deadline: now + (sec + 5) * 1000, msg: { k: 'new' } } };
-        }
-        if (!w) return { error: 'The wheel hasn’t started.' };
-        if (m.skip && w.phase !== 'solved') { w.msg = { k: 'skip', i: w.order[w.turn] }; w.settle = now; nextTurn(w, now); }
-        if (m.reveal && w.phase !== 'solved') endPhrase(w, now, { k: 'none' });
-        return { w };
-      }));
-    }
-    const text = JSON.stringify(body.data);
-    if (!IDS.has(body.id) || body.id === 'players' || typeof body.data !== 'object' || !body.data || text.length > 20000) return no(400, 'Bad score data');
-    await redis('HSET', KEY, body.id === 'wheel' ? 'd:wheel' : body.id, text);
-    return ok();
+    // a change goes to the game night that screen was showing, even if another one was just opened
+    const nights = await readEvents(), id = body.e ?? nights.now;
+    if (!body.event && !body.check && !nights.list.some(x => x.id === id)) return no(409, 'That game night was deleted.');
+    return await night.run(keyOf(id), () => write(req, body, nights, { no, ok, reply }));
   } catch (e) {
     console.error(e.message);
     if (e instanceof Setup) return no(503, e.message);
     return no(502, 'The database didn’t answer. Trying again.');
   }
+}
+async function write(req, body, nights, { no, ok, reply }) {
+
+  if (body.player) {
+    const { i, token, play, wheel, join: j } = body.player;
+    if (j && typeof token === 'string' && token.length >= 16 && token.length <= 80) { const r = await join(token, j); return r.error ? no(409, r.error) : ok(r); }
+    if (!Number.isInteger(i) || i < 0 || i >= SLOTS || typeof token !== 'string' || token.length < 16 || token.length > 80) return no(400, 'Bad player');
+    const seat = 's:' + i;
+    if ((await redis('HGET', key(), seat)) !== sha(token)) return no(403, 'You were signed out. Join again.');
+    if (wheel) return reply(await act(i, wheel));
+    const { g, r } = play || {};
+    if (!GAMES.has(g) || g === 'wheel') return no(400, 'Bad score data');
+    const [game, live] = await get(g, 'live');
+    if (!game || !live || live.g !== g || game.done || game.r !== r) return no(409, 'That game is closed.');
+    const row = rowOf(g, game, i), v = clean(play.v);
+    if (!row || !v) return no(400, 'Bad score data');
+    const f = `p:${g}:${r}:${row}`, [old] = await get(f), back = game.back?.[row] || 0;
+    // one try only, unless the host sent it back
+    if (old && old.back === back) return no(409, 'You already sent this score. Ask the host to send it back.');
+    await redis('HSET', key(), f, JSON.stringify({ v, by: i, back }));
+    return ok();
+  }
+  // any screen may report that a turn ran out; it only counts when the time is really up
+  if (body.late !== undefined) return reply(await withWheel(w => {
+    const now = Date.now();
+    if (!w || w.n !== body.late || !w.deadline || now < w.deadline + 800) return {};
+    w.msg = { k: 'time', i: w.order[w.turn] }; w.settle = now; nextTurn(w, now); return { w };
+  }));
+
+  if (!PIN) return no(503, 'Setup: add HOST_PIN in Vercel, then redeploy.');
+  const ip = String(req.headers['x-forwarded-for'] || 'local').split(',')[0].trim();
+  const wrongKey = `${ROOT}:wrong:${ip}`;
+  if (Number(await redis('GET', wrongKey)) >= MAX_WRONG) return no(429, 'Too many wrong PINs. Try again in 5 minutes.');
+  if (!same(decode(req.headers['x-pin']), PIN)) {
+    if ((await redis('INCR', wrongKey)) === 1) await redis('EXPIRE', wrongKey, 300);
+    return no(401, 'That PIN isn’t right.');
+  }
+  if (body.check) return ok();
+  if (body.event) { const r = await changeEvent(body.event, nights); return r.error ? no(409, r.error) : ok(r); }
+  if (body.guest) {
+    const g = body.guest, r = await guests(async p => {
+      if (g.add) { const n = tidyName(g.add); if (!n) return { error: 'Type a name first.' }; if (here(p).some(i => p.names[i].toLowerCase() === n.toLowerCase())) return { error: `${n} is already on the list.` }; const i = addGuest(p, n); return i < 0 ? { error: 'The party is full (16 players).' } : { i }; }
+      if (!Number.isInteger(g.i) || !(g.i in p.names)) return { error: 'That player isn’t on the list.' };
+      if (g.name !== undefined) { const n = tidyName(g.name); if (!n) return { error: 'Type a name first.' }; p.names[g.i] = n; }
+      if (g.remove) { if (!p.off.includes(g.i)) p.off.push(g.i); await redis('HDEL', key(), 's:' + g.i); }
+      if (g.restore) { p.off = p.off.filter(i => i !== g.i); p.av[g.i] = face(p, p.av[g.i], g.i); }
+      if (g.free) await redis('HDEL', key(), 's:' + g.i);
+      return { i: g.i };
+    });
+    return r.error ? no(409, r.error) : ok(r);
+  }
+  if (body.reset) { // scores only, or everyone too; phrases and the game list stay
+    const old = Object.keys(await readAll()).filter(k => !['phrases', 'setup'].includes(k) && (body.reset === 'all' || !(k === 'players' || k.startsWith('s:'))));
+    if (old.length) await redis('HDEL', key(), ...old);
+    return ok();
+  }
+  if (body.phrases) {
+    if (Array.isArray(body.phrases)) {
+      const list = body.phrases.slice(0, 60).map(p => ({ t: String(p?.t || '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60), h: String(p?.h || '').trim().slice(0, 30) })).filter(p => [...p.t].some(isLetter));
+      await redis('HSET', key(), 'phrases', JSON.stringify(list));
+    }
+    return ok({ phrases: (await get('phrases'))[0] || PHRASES });
+  }
+  if (body.wheel) {
+    const m = body.wheel;
+    if (Number.isInteger(m.for)) return reply(await act(m.for, m)); // the host plays for someone without a phone
+    return reply(await withWheel((w, list) => {
+      const now = Date.now();
+      if (m.next) {
+        const order = [...new Set(m.order)].filter(i => Number.isInteger(i) && i >= 0 && i < SLOTS), fresh = !w || w.id !== m.id;
+        const used = fresh ? [] : w.used, p = list.find(p => !used.includes(p.t));
+        if (!fresh && w.phase !== 'solved') return { error: 'Finish this phrase first.' };
+        if (!order.length) return { error: 'Add players first.' };
+        if (!p) return { error: 'No phrases left. Add one first.' };
+        const sec = Math.min(120, Math.max(10, +m.sec || 30)), turn = used.length % order.length;
+        return { w: { n: 0, id: m.id, sec, order, turn, out: [], money: fresh ? {} : w.money, round: {}, phrase: p.t, hint: p.h, used: [...used, p.t], num: used.length + 1, letters: '', phase: 'spin', value: 0, spin: fresh ? null : { ...w.spin, at: 0 }, settle: now, deadline: now + (sec + 5) * 1000, msg: { k: 'new' } } };
+      }
+      if (!w) return { error: 'The wheel hasn’t started.' };
+      if (m.skip && w.phase !== 'solved') { w.msg = { k: 'skip', i: w.order[w.turn] }; w.settle = now; nextTurn(w, now); }
+      if (m.reveal && w.phase !== 'solved') endPhrase(w, now, { k: 'none' });
+      return { w };
+    }));
+  }
+  const text = JSON.stringify(body.data);
+  if (!IDS.has(body.id) || body.id === 'players' || typeof body.data !== 'object' || !body.data || text.length > 20000) return no(400, 'Bad score data');
+  await redis('HSET', key(), body.id === 'wheel' ? 'd:wheel' : body.id, text);
+  return ok();
 }

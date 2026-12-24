@@ -32,6 +32,11 @@ Only the host approves scores. **Send back** lets that player enter it again.
 **Menu** has the players, the game list and order, scores, the wheel's phrases, and Start over.
 Fortune Wheel: phones never receive the hidden phrase. The starter phrases are in api/state.mjs, so add your own in the app if players might read this code.
 
+## More than one game night
+
+**Menu > Game nights** has a list of dates. Tap **Add a game night**, give it a name and pick a date, then tap **Open** when you want to play it.
+Each one keeps its own players and scores. The TV and every phone follow the one that is open, on the same link and QR code, so people join again for each new one.
+
 ## Files
 
 - `index.html`, `app.js`, `app.css`, `tv.css`: the three views (player, host, TV)
