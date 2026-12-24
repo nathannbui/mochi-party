@@ -1,6 +1,6 @@
 // Shared scores for the game night. Anyone can read. Players send only their own result,
-// another player confirms it, and everything else needs the host PIN.
-import { createHash, timingSafeEqual } from 'node:crypto';
+// and everything else, including approving scores, needs the host PIN.
+import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 
 // Accept the settings however they were added: with a prefix, with stray quotes or spaces,
 // or as the redis:// address, which for Upstash holds the same host and token.
@@ -22,9 +22,12 @@ let good = null;
 const PIN = tidy(process.env.HOST_PIN);
 // the public address, so the QR code never points at a deployment link that asks for a Vercel login
 const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL || '';
-const KEY = 'gamenight', PLAYS = 'gamenight:plays', SEATS = 'gamenight:seats';
-const GAMES = ['scoop', 'stack', 'spoon', 'runway', 'straw', 'match', 'balloon', 'toss', 'candy'];
-const IDS = new Set(['players', 'tiebreak', 'live', ...GAMES]);
+// everything lives in one hash, so each refresh costs a single database command
+const KEY = 'gamenight2';
+const DUO = new Set(['toss', 'candy', 'pants', 'hum']);
+const GAMES = new Set(['scoop', 'stack', 'spoon', 'runway', 'straw', 'match', 'balloon', 'fish', 'mitten', 'cookie', 'shake', 'bells', 'wrap', 'wheel', ...DUO]);
+const IDS = new Set(['players', 'tiebreak', 'live', 'setup', ...GAMES]);
+const MAX_PLAYERS = 16;
 const MAX_WRONG = 30; // wrong PINs per home network every 5 minutes (guests on your wifi share this)
 
 class Setup extends Error {}
@@ -51,71 +54,175 @@ const sha = s => createHash('sha256').update(String(s)).digest('hex');
 const same = (a, b) => timingSafeEqual(Buffer.from(sha(a)), Buffer.from(sha(b)));
 const decode = s => { try { return decodeURIComponent(s || ''); } catch { return ''; } };
 const parse = t => (t ? JSON.parse(t) : null);
-async function readAll(key) {
-  const flat = (await redis('HGETALL', key)) || [], out = {};
+async function readAll() {
+  const flat = (await redis('HGETALL', KEY)) || [], out = {};
   for (let i = 0; i < flat.length; i += 2) out[flat[i]] = flat[i + 1];
   return out;
 }
+const get = async (...f) => (await redis('HMGET', KEY, ...f)).map(parse);
 
-// These three match the page: how a result is written down, which row a player belongs to, and who checks whom.
-export const sig = v => (!v ? '' : v.out ? 'x' + (v.c ?? '') : v.t ? v.t.join() : v.n !== undefined ? 'n' + v.n : `s${v.s}d${v.d || 0}`);
-const rowOf = (game, i) => { if (!game.duo) return 'p' + i; const j = (game.teams || []).findIndex(t => t.includes(i)); return j < 0 ? '' : 't' + j; };
-const SHIFT = [1, 2, 4, 5, 1, 2, 4];
-function checkers(g, game, k) {
-  const n = +k.slice(1);
-  if (k[0] === 't') return game.teams?.[(n + 1) % 3] || [];
-  return [(n + SHIFT[GAMES.indexOf(g)]) % 6];
-}
-
+const rowOf = (g, game, i) => { if (!DUO.has(g)) return 'p' + i; const j = (game.teams || []).findIndex(t => t.includes(i)); return j < 0 ? '' : 't' + j; };
 const num = (x, max) => (typeof x === 'number' && x >= 0 && x <= max ? x : undefined);
 function clean(v) {
   if (!v || typeof v !== 'object') return null;
+  if (v.give) return { give: 1 };
   if (v.out) return { out: 1, c: num(v.c, 100) };
   if (Array.isArray(v.t)) return v.t.length === 3 && v.t.every(x => [0, 1, 2, 3, 5].includes(x)) ? { t: v.t } : null;
   if (num(v.n, 999) !== undefined) return { n: Math.floor(v.n) };
   return num(v.s, 3600) !== undefined ? { s: v.s, d: num(v.d, 100) || 0 } : null;
 }
 
+// ---- Fortune Wheel. The phrase stays here: phones only ever get the letters found so far.
+const SEGS = [900, 300, 500, 'lose', 400, 700, 250, 600, 'bankrupt', 350, 800, 450, 1000, 300, 550, 650]; // same list as index.html
+const SPIN_MS = 4200, VOWEL = 250, BONUS = 500;
+const PHRASES = [
+  { t: 'What’s the plan?', h: 'Question' },
+  { t: 'Lam vay', h: 'Vietnamese' },
+  { t: 'Party fffff', h: 'Party' },
+  { t: 'Muon di', h: 'Vietnamese' },
+  { t: 'Twin River', h: 'Place' },
+];
+const isVowel = l => 'AEIOU'.includes(l);
+const base = c => c.replace(/[đĐ]/g, 'D').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+const isLetter = c => /^[A-Z]$/.test(base(c));
+// accents, spaces, punctuation and repeated letters don't matter when solving
+const plain = t => [...String(t).normalize('NFC')].map(base).join('').replace(/[^A-Z0-9]/g, '').replace(/(.)\1+/g, '$1');
+const cash = (w, i) => (w.money[i] || 0) + (w.round[i] || 0);
+const allCash = w => Object.fromEntries(w.order.map(i => [i, cash(w, i)]));
+const left = w => [...new Set([...w.phrase].filter(isLetter).map(base))].filter(l => !w.letters.includes(l));
+function shown(w) {
+  if (!w) return null;
+  const { phrase, money, round, used, ...o } = w, open = w.phase === 'solved';
+  return { ...o, board: [...phrase].map(c => (isLetter(c) && !open && !w.letters.includes(base(c)) ? '_' : c.toUpperCase())).join(''), cash: allCash(w), free: !left(w).some(l => !isVowel(l)) };
+}
+function endPhrase(w, now, msg) {
+  for (const i of w.order) w.money[i] = cash(w, i);
+  w.round = {}; w.phase = 'solved'; w.msg = msg; w.deadline = 0; w.settle = now;
+}
+function pass(w, from) {
+  const n = w.order.length;
+  for (let k = 1; k <= n; k++) { const t = (w.turn + k) % n; if (!w.out.includes(w.order[t])) { w.turn = t; w.phase = 'spin'; w.value = 0; w.deadline = from + w.sec * 1000; return true; } }
+  return false;
+}
+function nextTurn(w, now, from = now) { if (!pass(w, from)) endPhrase(w, now, { k: 'none' }); }
+// returns an error message, or nothing when the move counted
+function move(w, i, m, now) {
+  if (w.phase === 'solved') return 'This phrase is finished.';
+  if (m.give) { // sit out the rest of this phrase, on any turn
+    if (w.out.includes(i)) return;
+    if (now < w.settle - 300) return 'Wait for the wheel to stop.';
+    w.out.push(i); w.msg = { k: 'give', i };
+    if (w.order[w.turn] === i) nextTurn(w, now); else if (w.order.every(x => w.out.includes(x))) endPhrase(w, now, { k: 'none' });
+    return;
+  }
+  if (w.order[w.turn] !== i) return 'It’s not your turn.';
+  if (now < w.settle - 300) return 'Wait for the wheel to stop.';
+  const free = !left(w).some(l => !isVowel(l));
+  if (m.spin) {
+    if (w.phase !== 'spin') return 'Pick a letter first.';
+    if (free) return 'Only vowels are left. Pick one or solve it.';
+    const seg = randomInt(SEGS.length), step = 360 / SEGS.length, at = w.spin?.to || 0;
+    const aim = ((360 - (seg + 0.5) * step + (randomInt(61) - 30) / 100 * step) % 360 + 360) % 360;
+    w.before = { turn: w.turn, cash: allCash(w) };
+    w.spin = { from: at % 360, to: 360 * (4 + randomInt(3)) + aim, at: now, dur: SPIN_MS, seg };
+    w.settle = now + SPIN_MS + 500;
+    const hit = SEGS[seg];
+    if (hit === 'bankrupt') { w.round[i] = 0; w.msg = { k: 'bankrupt', i }; nextTurn(w, now, w.settle); }
+    else if (hit === 'lose') { w.msg = { k: 'lose', i }; nextTurn(w, now, w.settle); }
+    else { w.phase = 'letter'; w.value = hit; w.msg = { k: 'land', i, v: hit }; w.deadline = w.settle + w.sec * 1000; }
+    return;
+  }
+  if (m.letter) {
+    const l = String(m.letter).toUpperCase(), v = isVowel(l);
+    if (!/^[A-Z]$/.test(l)) return 'Pick a letter.';
+    if (w.letters.includes(l)) return `${l} was already picked.`;
+    if (v && w.phase !== 'spin') return 'Pick a consonant.';
+    if (!v && w.phase !== 'letter') return 'Spin first.';
+    if (v && !free) {
+      if (cash(w, i) < VOWEL) return `A vowel costs $${VOWEL}.`;
+      const r = Math.min(w.round[i] || 0, VOWEL); w.round[i] = (w.round[i] || 0) - r; w.money[i] = (w.money[i] || 0) - (VOWEL - r);
+    }
+    const c = [...w.phrase].filter(x => base(x) === l).length, won = v ? 0 : c * w.value;
+    w.letters += l; w.round[i] = (w.round[i] || 0) + won; w.settle = now;
+    w.msg = { k: c ? 'hit' : 'miss', i, l, c, v: won };
+    if (!left(w).length) { w.round[i] += BONUS; return endPhrase(w, now, { k: 'solved', i, v: BONUS }); }
+    if (c) { w.phase = 'spin'; w.value = 0; w.deadline = now + w.sec * 1000; } else nextTurn(w, now);
+    return;
+  }
+  if (typeof m.solve === 'string') {
+    if (!plain(m.solve)) return 'Type the whole phrase.';
+    if (plain(m.solve) === plain(w.phrase)) { w.round[i] = (w.round[i] || 0) + BONUS; endPhrase(w, now, { k: 'solved', i, v: BONUS }); }
+    else { w.msg = { k: 'wrong', i }; w.settle = now; nextTurn(w, now); }
+    return;
+  }
+  return 'Bad move';
+}
+const pause = ms => new Promise(r => setTimeout(r, ms));
+// one change at a time, so two taps can't both count
+async function withWheel(fn) {
+  for (let n = 0; ; n++) { if (await redis('SET', KEY + ':lock', '1', 'NX', 'PX', '3000')) break; if (n > 12) throw new Setup('The wheel is busy. Try again.'); await pause(120); }
+  try {
+    const [w, list] = await get('wheel', 'phrases');
+    const out = await fn(w, list || PHRASES);
+    if (out.error) return out;
+    if (out.w) { out.w.n = (w?.n || 0) + 1; await redis('HSET', KEY, 'wheel', JSON.stringify(out.w)); }
+    return { wheel: shown(out.w || w) };
+  } finally { await redis('DEL', KEY + ':lock').catch(() => {}); }
+}
+const act = (i, m) => withWheel(w => { if (!w) return { error: 'The wheel hasn’t started.' }; const error = move(w, i, m, Date.now()); return error ? { error } : { w }; });
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  const no = (code, error) => res.status(code).json({ error }), ok = () => res.status(200).json({ ok: true });
+  const no = (code, error) => res.status(code).json({ error }), ok = (more = {}) => res.status(200).json({ ok: true, ...more });
+  const reply = r => (r.error ? no(409, r.error) : ok({ wheel: r.wheel, now: Date.now() }));
   if (!PAIRS.length) return no(503, 'Setup: connect the Upstash database in Vercel, then redeploy.');
   try {
     if (req.method === 'GET') {
-      const [d, p, s] = await Promise.all([readAll(KEY), readAll(PLAYS), readAll(SEATS)]);
-      const json = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, parse(v)]));
-      return res.status(200).json({ now: Date.now(), site: SITE, docs: json(d), plays: json(p), seats: Object.keys(s).map(Number) });
+      const all = await readAll(), docs = {}, plays = {}, seats = [];
+      const live = parse(all.live)?.g + ':';
+      for (const [k, v] of Object.entries(all)) {
+        if (IDS.has(k) && k !== 'wheel') docs[k] = parse(v);
+        else if (k === 'd:wheel') docs.wheel = parse(v);
+        else if (k.startsWith('s:')) seats.push(+k.slice(2));
+        else if (k.startsWith('p:' + live)) plays[k.slice(2)] = parse(v);
+      }
+      const data = { site: SITE, docs, plays, seats, wheel: live === 'wheel:' ? shown(parse(all.wheel)) : null }, h = sha(JSON.stringify(data)).slice(0, 12);
+      const had = new URL(req.url, 'http://x').searchParams.get('h');
+      return res.status(200).json(had === h ? { now: Date.now(), h, same: 1 } : { now: Date.now(), h, ...data });
     }
     if (req.method !== 'POST') return no(405, 'Not allowed');
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
 
     if (body.player) {
-      const { i, token, claim, play, check } = body.player;
-      if (!Number.isInteger(i) || i < 0 || i > 5 || typeof token !== 'string' || token.length < 16 || token.length > 80) return no(400, 'Bad player');
+      const { i, token, claim, play, wheel } = body.player;
+      if (!Number.isInteger(i) || i < 0 || i >= MAX_PLAYERS || typeof token !== 'string' || token.length < 16 || token.length > 80) return no(400, 'Bad player');
+      const seat = 's:' + i;
       if (claim) {
-        if (await redis('HSETNX', SEATS, String(i), sha(token))) return ok();
-        return (await redis('HGET', SEATS, String(i))) === sha(token) ? ok() : no(409, 'Someone already picked that name. Ask the host to free it up.');
+        const [names] = await get('players');
+        if (!names?.names?.[i]?.trim() || names.off?.includes(i)) return no(409, 'That name isn’t on the list any more.');
+        if (await redis('HSETNX', KEY, seat, sha(token))) return ok();
+        return (await redis('HGET', KEY, seat)) === sha(token) ? ok() : no(409, 'Someone already picked that name. Ask the host to free it up.');
       }
-      if ((await redis('HGET', SEATS, String(i))) !== sha(token)) return no(403, 'The host freed up your name. Pick it again.');
-      const { g, r, k } = play || check || {};
-      if (!GAMES.includes(g)) return no(400, 'Bad score data');
-      const [game, live] = (await redis('HMGET', KEY, g, 'live')).map(parse);
+      if ((await redis('HGET', KEY, seat)) !== sha(token)) return no(403, 'The host freed up your name. Pick it again.');
+      if (wheel) return reply(await act(i, wheel));
+      const { g, r } = play || {};
+      if (!GAMES.has(g) || g === 'wheel') return no(400, 'Bad score data');
+      const [game, live] = await get(g, 'live');
       if (!game || !live || live.g !== g || game.done || game.r !== r) return no(409, 'That game is closed.');
-      game.duo = g === 'toss' || g === 'candy';
-      if (play) {
-        const row = rowOf(game, i), v = clean(play.v);
-        if (!row || !v) return no(400, 'Bad score data');
-        const f = `${g}:${r}:${row}`, [old, chk] = (await redis('HMGET', PLAYS, f, 'c:' + f)).map(parse);
-        const back = game.back?.[row] || 0;
-        // one try only, unless the checker said it was wrong or the host sent it back
-        if (old && old.back === back && !(chk && !chk.ok && chk.sig === sig(old.v))) return no(409, 'You already sent this score.');
-        await redis('HSET', PLAYS, f, JSON.stringify({ v, by: i, back }));
-        return ok();
-      }
-      if (typeof k !== 'string' || !/^[pt][0-5]$/.test(k) || !checkers(g, game, k).includes(i)) return no(403, 'You’re not the checker for that score.');
-      await redis('HSET', PLAYS, `c:${g}:${r}:${k}`, JSON.stringify({ ok: !!check.ok, sig: String(check.sig).slice(0, 40), by: i }));
+      const row = rowOf(g, game, i), v = clean(play.v);
+      if (!row || !v) return no(400, 'Bad score data');
+      const f = `p:${g}:${r}:${row}`, [old] = await get(f), back = game.back?.[row] || 0;
+      // one try only, unless the host sent it back
+      if (old && old.back === back) return no(409, 'You already sent this score. Ask the host to send it back.');
+      await redis('HSET', KEY, f, JSON.stringify({ v, by: i, back }));
       return ok();
     }
+    // any screen may report that a turn ran out; it only counts when the time is really up
+    if (body.late !== undefined) return reply(await withWheel(w => {
+      const now = Date.now();
+      if (!w || w.n !== body.late || !w.deadline || now < w.deadline + 800) return {};
+      w.msg = { k: 'time', i: w.order[w.turn] }; w.settle = now; nextTurn(w, now); return { w };
+    }));
 
     if (!PIN) return no(503, 'Setup: add HOST_PIN in Vercel, then redeploy.');
     const ip = String(req.headers['x-forwarded-for'] || 'local').split(',')[0].trim();
@@ -126,11 +233,42 @@ export default async function handler(req, res) {
       return no(401, 'That PIN isn’t right.');
     }
     if (body.check) return ok();
-    if (Number.isInteger(body.free)) { await redis('HDEL', SEATS, String(body.free)); return ok(); }
-    if (body.reset) { await redis('DEL', PLAYS); return ok(); }
+    if (Number.isInteger(body.free)) { await redis('HDEL', KEY, 's:' + body.free); return ok(); }
+    if (body.reset) {
+      const old = Object.keys(await readAll()).filter(k => k.startsWith('p:') || k === 'wheel');
+      if (old.length) await redis('HDEL', KEY, ...old);
+      return ok();
+    }
+    if (body.phrases) {
+      if (Array.isArray(body.phrases)) {
+        const list = body.phrases.slice(0, 60).map(p => ({ t: String(p?.t || '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60), h: String(p?.h || '').trim().slice(0, 30) })).filter(p => [...p.t].some(isLetter));
+        await redis('HSET', KEY, 'phrases', JSON.stringify(list));
+      }
+      return ok({ phrases: (await get('phrases'))[0] || PHRASES });
+    }
+    if (body.wheel) {
+      const m = body.wheel;
+      if (Number.isInteger(m.for)) return reply(await act(m.for, m)); // the host plays for someone without a phone
+      return reply(await withWheel((w, list) => {
+        const now = Date.now();
+        if (m.next) {
+          const order = [...new Set(m.order)].filter(i => Number.isInteger(i) && i >= 0 && i < MAX_PLAYERS), fresh = !w || w.id !== m.id;
+          const used = fresh ? [] : w.used, p = list.find(p => !used.includes(p.t));
+          if (!fresh && w.phase !== 'solved') return { error: 'Finish this phrase first.' };
+          if (!order.length) return { error: 'Add players first.' };
+          if (!p) return { error: 'No phrases left. Add one first.' };
+          const sec = Math.min(120, Math.max(10, +m.sec || 30)), turn = used.length % order.length;
+          return { w: { n: 0, id: m.id, sec, order, turn, out: [], money: fresh ? {} : w.money, round: {}, phrase: p.t, hint: p.h, used: [...used, p.t], num: used.length + 1, letters: '', phase: 'spin', value: 0, spin: fresh ? null : { ...w.spin, at: 0 }, settle: now, deadline: now + (sec + 5) * 1000, msg: { k: 'new' } } };
+        }
+        if (!w) return { error: 'The wheel hasn’t started.' };
+        if (m.skip && w.phase !== 'solved') { w.msg = { k: 'skip', i: w.order[w.turn] }; w.settle = now; nextTurn(w, now); }
+        if (m.reveal && w.phase !== 'solved') endPhrase(w, now, { k: 'none' });
+        return { w };
+      }));
+    }
     const text = JSON.stringify(body.data);
     if (!IDS.has(body.id) || typeof body.data !== 'object' || !body.data || text.length > 20000) return no(400, 'Bad score data');
-    await redis('HSET', KEY, body.id, text);
+    await redis('HSET', KEY, body.id === 'wheel' ? 'd:wheel' : body.id, text);
     return ok();
   } catch (e) {
     console.error(e.message);
