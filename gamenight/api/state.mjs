@@ -2,22 +2,50 @@
 // another player confirms it, and everything else needs the host PIN.
 import { createHash, timingSafeEqual } from 'node:crypto';
 
-const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-const PIN = (process.env.HOST_PIN || '').trim();
+// Accept the settings however they were added: with a prefix, with stray quotes or spaces,
+// or as the redis:// address, which for Upstash holds the same host and token.
+const tidy = v => String(v || '').trim().replace(/^[A-Z0-9_]+=/, '').trim().replace(/^["'`]+|["'`]+$/g, '').trim();
+export function findPairs(env) {
+  const all = Object.entries(env).filter(([k]) => /KV|REDIS|UPSTASH|STORAGE/i.test(k)).map(([k, v]) => [k, tidy(v)]);
+  const urls = [], tokens = [], pairs = [];
+  for (const [k, v] of all) {
+    const m = v.match(/rediss?:\/\/[^:@\s]*:([^@\s]+)@([a-z0-9.-]+\.upstash\.io)/i);
+    if (m) pairs.push([`https://${m[2]}`, decodeURIComponent(m[1])]);
+    else if (/REST(_API)?_URL$/.test(k) && v) urls.push((/^https?:\/\//.test(v) ? v : 'https://' + v).replace(/\/+$/, ''));
+    else if (/REST(_API)?_TOKEN$/.test(k) && v) tokens.push(v);
+  }
+  for (const u of urls) for (const t of tokens) pairs.unshift([u, t]);
+  return pairs.filter(([u, t], i) => pairs.findIndex(p => p[0] === u && p[1] === t) === i).slice(0, 6);
+}
+const PAIRS = findPairs(process.env);
+let good = null;
+const PIN = tidy(process.env.HOST_PIN);
+// the public address, so the QR code never points at a deployment link that asks for a Vercel login
+const SITE = process.env.VERCEL_PROJECT_PRODUCTION_URL || '';
 const KEY = 'gamenight', PLAYS = 'gamenight:plays', SEATS = 'gamenight:seats';
-const GAMES = ['scoop', 'stack', 'spoon', 'runway', 'straw', 'match', 'toss', 'candy'];
+const GAMES = ['scoop', 'stack', 'spoon', 'runway', 'straw', 'match', 'balloon', 'toss', 'candy'];
 const IDS = new Set(['players', 'tiebreak', 'live', ...GAMES]);
 const MAX_WRONG = 30; // wrong PINs per home network every 5 minutes (guests on your wifi share this)
 
+class Setup extends Error {}
+async function ask([url, token], cmd) {
+  let r;
+  try { r = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd) }); }
+  catch (e) { throw new Setup(/ENOTFOUND|Invalid URL|parse URL/i.test(`${e.cause?.code} ${e.message}`) ? 'Setup: the database URL is wrong, or that database was deleted.' : 'The database didn’t answer. Trying again.'); }
+  const j = await r.json().catch(() => ({}));
+  if (r.ok && !j.error) return j.result;
+  if (/NOPERM|read.?only/i.test(j.error || '')) throw new Setup('Setup: that is the read-only token. Use the standard token.');
+  if (r.status === 401 || r.status === 403 || /WRONGPASS|unauthorized/i.test(j.error || '')) throw new Setup('Setup: the database token is wrong. Copy it again from the same database as the URL.');
+  if (r.status === 404 || r.status === 405) throw new Setup('Setup: the database URL is wrong. Copy the REST URL from Upstash.');
+  throw new Error(`database answered ${r.status} ${j.error || ''}`);
+}
 async function redis(...cmd) {
-  const r = await fetch(URL_, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify(cmd),
-  });
-  if (!r.ok) throw new Error(`database answered ${r.status}`);
-  return (await r.json()).result;
+  if (!good) {
+    let last;
+    for (const p of PAIRS) try { await ask(p, ['PING']); good = p; break; } catch (e) { last = e; }
+    if (!good) throw last;
+  }
+  return ask(good, cmd);
 }
 const sha = s => createHash('sha256').update(String(s)).digest('hex');
 const same = (a, b) => timingSafeEqual(Buffer.from(sha(a)), Buffer.from(sha(b)));
@@ -32,7 +60,7 @@ async function readAll(key) {
 // These three match the page: how a result is written down, which row a player belongs to, and who checks whom.
 export const sig = v => (!v ? '' : v.out ? 'x' + (v.c ?? '') : v.t ? v.t.join() : v.n !== undefined ? 'n' + v.n : `s${v.s}d${v.d || 0}`);
 const rowOf = (game, i) => { if (!game.duo) return 'p' + i; const j = (game.teams || []).findIndex(t => t.includes(i)); return j < 0 ? '' : 't' + j; };
-const SHIFT = [1, 2, 4, 5, 1, 2];
+const SHIFT = [1, 2, 4, 5, 1, 2, 4];
 function checkers(g, game, k) {
   const n = +k.slice(1);
   if (k[0] === 't') return game.teams?.[(n + 1) % 3] || [];
@@ -51,12 +79,12 @@ function clean(v) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   const no = (code, error) => res.status(code).json({ error }), ok = () => res.status(200).json({ ok: true });
-  if (!URL_ || !TOKEN) return no(503, 'Setup: connect the Upstash database in Vercel, then redeploy.');
+  if (!PAIRS.length) return no(503, 'Setup: connect the Upstash database in Vercel, then redeploy.');
   try {
     if (req.method === 'GET') {
       const [d, p, s] = await Promise.all([readAll(KEY), readAll(PLAYS), readAll(SEATS)]);
       const json = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, parse(v)]));
-      return res.status(200).json({ now: Date.now(), docs: json(d), plays: json(p), seats: Object.keys(s).map(Number) });
+      return res.status(200).json({ now: Date.now(), site: SITE, docs: json(d), plays: json(p), seats: Object.keys(s).map(Number) });
     }
     if (req.method !== 'POST') return no(405, 'Not allowed');
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
@@ -105,7 +133,8 @@ export default async function handler(req, res) {
     await redis('HSET', KEY, body.id, text);
     return ok();
   } catch (e) {
-    console.error(e);
+    console.error(e.message);
+    if (e instanceof Setup) return no(503, e.message);
     return no(502, 'The database didn’t answer. Trying again.');
   }
 }

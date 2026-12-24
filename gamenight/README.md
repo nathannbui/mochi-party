@@ -1,42 +1,29 @@
 # Christmas Game Night
 
-One site for the party:
+## Put it online (no terminal)
 
-- **TV**: shows each game, the live timer, who has been checked, results and winners. Has the QR code to join.
-- **Players**: scan the code, pick their name, send their own score, and check one other player.
-- **Host**: signs in with a PIN, runs the timer, settles disputes and gives out points.
+1. Sign in at vercel.com, then go to vercel.com/drop.
+2. Drag the christmas-game-night.zip file onto the page (no need to unzip it), name the project, and select Deploy.
+3. In the project, open Storage and add Upstash for Redis (Free plan). Connect it to this project with Production selected.
+4. In Settings > Environment Variables, add HOST_PIN with your PIN, for Production.
+5. In Deployments, open the ... menu on the newest one and select Redeploy.
 
-The next game stays locked until every score is confirmed by another player or approved by the host.
+Check it: open YOUR-LINK/api/state. You should see text starting with {"now":
+If you get a 404 page instead, use the terminal way.
 
-## Put it on Vercel
+## Terminal way (needs Node.js)
 
-You need Node.js and a free Vercel account. Run these inside this folder:
+Unzip it, then inside the folder:
 
-1. Create the project (accept the defaults):
+    npx vercel --prod
 
-       npx vercel
-
-2. Add the database. On vercel.com, open the project, go to **Storage**, choose **Upstash for Redis**, pick the **Free** plan and connect it to this project.
-
-3. Choose a host PIN (6 or more characters) and paste it when asked:
-
-       npx vercel env add HOST_PIN production
-
-4. Go live:
-
-       npx vercel --prod
-
-Open the production link it prints. Players join from that same link, so don't use a preview link on the TV.
+Do steps 3 and 4 above, then run `npx vercel --prod` again.
 
 ## At the party
 
-1. Phone: open the link, tap **I'm the host**, enter the PIN, type the 6 names, and tap **This is me** on yours.
-2. TV: open the link, tap **This is the TV**, then **Full screen**.
-3. Everyone scans the code and picks their name.
-4. Tap **Start game 1**.
+1. Your phone: open the link, tap I'm the host, enter the PIN, add 6 names, tap This is me on yours.
+2. TV: open the link, tap This is the TV, then Full screen.
+3. Everyone scans the code and picks their name. Tap Start game 1.
 
-## If something looks wrong
-
-- "Connect the Upstash database" or "add HOST_PIN": finish step 2 or 3, then run step 4 again.
-- Someone picked the wrong name or changed phones: Players tab, **Free up**, then they pick again.
-- Someone has no phone: type their score on the host phone. If their checker has no phone either, tap **Approve the unchecked scores**.
+Wrong name or new phone: Players tab, Free up, then they pick again.
+No phone: type their score on the host phone. If their checker has no phone, tap Approve the unchecked scores.
