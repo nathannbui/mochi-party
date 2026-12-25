@@ -1,8 +1,8 @@
 // Christmas Game Night. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-30';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-30';
-import { paintPortraits } from './portraits.mjs?v=20261225-30';
+import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-33';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-33';
+import { paintPortraits } from './portraits.mjs?v=20261225-33';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -502,14 +502,30 @@ function tvSample(view) {
   if (view === 'scores') return `<div class="res"><h1>${G[g].n}</h1><div class="pods">${[[2, 3], [1, 5], [3, 2]].map(([p, n]) => `<div class="pod p${p}">${pic(P[p - 1] ?? p)}<b>${E(P[p - 1] === undefined ? ord(p) + ' place' : name(P[p - 1]))}</b><div><strong>+${n}</strong></div></div>`).join('')}</div></div><div class="panel side"><h2>Scores</h2>${P.length ? lead(8) : '<p>Players show up here.</p>'}</div>`;
   return stageTv('lobby');
 }
+// each screen has its own look: Welcome is kept in tv itself, Game and Scores in tv.game and tv.scores (until changed they match Welcome)
+const screenLook = (v = 'lobby') => tvLook({ ...S.setup?.tv, ...(v === 'lobby' ? {} : S.setup?.tv?.[v]) });
+const screenOf = s => (s === 'lobby' ? 'lobby' : ['results', 'final'].includes(s) ? 'scores' : 'game');
+const saveLooks = o => put('setup', { ...S.setup, tv: { ...o.lobby, game: o.game, scores: o.scores } });
+const allLooks = () => Object.fromEntries(Object.keys(SAMPLES).map(v => [v, screenLook(v)]));
+const designView = () => (SAMPLES[sheet?.view] ? sheet.view : 'lobby');
+const sameLook = (o, l, v) => Object.keys(o).every(k => (k === 'l' && v !== 'lobby') || o[k] === l[k]);
 function designUI() {
-  const l = tvLook(), view = sheet.view && SAMPLES[sheet.view] ? sheet.view : 'lobby', same = o => Object.keys(o).every(k => o[k] === l[k]);
-  return `<h1>TV design</h1><p class="fine">Changes show up on the TV right away. Phones use the same background.</p>
-    <div class="tvp-wrap"><div class="tvp" ${lookAttrs()} aria-label="TV preview" role="img"><i class="sky"></i><div class="stage" data-own-style="1"><div class="tvs" data-k="pv-${view}">${tvSample(view)}</div></div>${view === 'lobby' ? '' : '<div class="round-progress"><span style="width:40%"></span></div>'}</div>
-    <div class="split tri" role="group" aria-label="Preview">${Object.entries(SAMPLES).map(([k, t]) => `<button data-a="tvview" data-v="${k}" aria-pressed="${view === k}">${t}</button>`).join('')}</div></div>
-    <h2>Ready-made designs</h2><div class="designs">${DESIGNS.map(([n, o], i) => `<button data-a="tvdesign" data-i="${i}" aria-pressed="${same(o)}"><span class="tvp mini" ${lookAttrs(o)} aria-hidden="true"><i class="sky"></i><i class="yoke"></i><i class="chip"></i><i class="chip"></i></span><b>${n}</b></button>`).join('')}</div>
-    <h2>Make your own</h2>${Object.entries(TVLOOK).map(([k, [t, o]]) => `<div class="mix"><b id="mix-${k}">${t}</b><div class="opts" role="group" aria-labelledby="mix-${k}">${Object.entries(o).map(([v, n]) => `<button data-a="tvset" data-k2="${k}" data-v="${v}" aria-pressed="${l[k] === v}">${k === 'c' ? `<i class="dot" data-c="${v}"></i>` : ''}${n}</button>`).join('')}</div></div>`).join('')}
-    ${btn('sheet', 'Edit the title on the TV', 'soft', 'data-s="title"')}`;
+  const v = designView(), l = screenLook(v), welcome = v === 'lobby';
+  const mini = (o, inside = '<i class="yoke"></i><i class="chip"></i><i class="chip"></i>', c = '') => `<span class="tvp mini ${c}" ${lookAttrs({ ...l, ...o })} data-v="${v}" aria-hidden="true"><i class="sky"></i>${inside}</span>`;
+  const pick = (k, title, cls, art) => { const o = TVLOOK[k][1]; return `<section class="pick ${cls}" data-k="pick-${k}"><h2 id="pick-${k}">${title}<small>${o[l[k]]}</small></h2><div role="group" aria-labelledby="pick-${k}">${Object.entries(o).map(([x, n]) => `<button data-a="tvset" data-k2="${k}" data-v="${x}" aria-pressed="${l[k] === x}">${art(x)}<b>${n}</b></button>`).join('')}</div></section>`; };
+  return `<h1>TV design</h1>
+    <div class="studio"><div class="split tri" role="group" aria-label="Screen to design">${Object.entries(SAMPLES).map(([k, t]) => `<button data-a="tvview" data-v="${k}" aria-pressed="${v === k}">${t}</button>`).join('')}</div>
+    <div class="tvp" ${lookAttrs(l)} aria-label="Preview of the ${SAMPLES[v]} screen" role="img"><i class="sky"></i><div class="stage" data-own-style="1"><div class="tvs" data-k="pv-${v}">${tvSample(v)}</div></div>${welcome ? '' : '<div class="round-progress"><span style="width:40%"></span></div>'}</div></div>
+    <p class="fine">${{ lobby: 'What everyone sees while people join. Phones use this background too.', game: 'What the TV shows while a game is on.', scores: 'What the TV shows after each game and at the end.' }[v]}</p>
+    ${welcome ? `<div class="setup-list">${setupRow('title', 'pencil', 'Title', titleForTV())}</div>` : ''}
+    <section class="pick ready" data-k="ready-${v}"><h2 id="pick-ready">Ready-made<small>${DESIGNS.find(([, o]) => sameLook(o, l, v))?.[0] || 'Your own mix'}</small></h2><div role="group" aria-labelledby="pick-ready">${DESIGNS.map(([n, o], i) => `<button data-a="tvdesign" data-i="${i}" aria-pressed="${sameLook(o, l, v)}">${mini(o)}<b>${n}</b></button>`).join('')}</div></section>
+    ${welcome ? pick('l', 'Layout', 'of2', x => mini({ l: x })) : ''}
+    ${pick('b', 'Background', 'of4', x => mini({ b: x }, ''))}
+    ${pick('s', 'Cards', 'of3', x => mini({ s: x }, '<i class="chip"></i>', 'solo-chip'))}
+    ${pick('c', 'Colors', 'dots', x => `<i class="dot" data-c="${x}"></i>`)}
+    ${pick('t', welcome ? 'Top border' : 'Progress bar', 'of3 strips', x => `<span class="strip" data-t="${x}" aria-hidden="true"></span>`)}
+    <button class="switch" role="switch" aria-checked="${l.g === 'on'}" data-a="tvset" data-k2="g" data-v="${l.g === 'on' ? 'off' : 'on'}"><span><b>Color gradient</b><small>A soft blend of color over the background</small></span><i></i></button>
+    ${btn('tvall', 'Use this look on all three screens', 'soft')}`;
 }
 function titleEditor() {
   const value = ef.title ?? S.marquee?.title ?? '';
@@ -583,7 +599,7 @@ function hostSettings(){
   return `<h1>Settings</h1><div class="settings-grid">
     <section class="panel"><h2>Game night</h2>
       ${setting('nights','calendar','Game nights','Add, open, edit or delete')}
-      ${setting('design','tv','TV design',DESIGNS.find(([,o])=>JSON.stringify(tvLook(o))===JSON.stringify(tvLook()))?.[0]||'Your own mix')}
+      ${setting('design','tv','TV design','Welcome, game and score screens')}
       ${setting('title','pencil','TV opening title',titleForTV())}
       ${setting('tvhelp','expand','TV setup','Connect a second screen')}
       ${setting('invite','people','Join code',url())}
@@ -840,7 +856,7 @@ function wheelHost() {
 const BULBS = (w, h, r) => `<svg class="bulbs" viewBox="0 0 ${w} ${h}" aria-hidden="true"><rect x="13" y="13" width="${w - 26}" height="${h - 26}" rx="${r}"/><rect x="13" y="13" width="${w - 26}" height="${h - 26}" rx="${r}" class="b2"/></svg>`;
 const frame = (g, extra = '') => `<div class="frame game-demo${landscape(g)?' landscape':''}">${demo(g)}${extra}</div>`;
 const CONF = Array.from({ length: 70 }, (_, i) => `<i style="left:${(i * 37) % 100}%;--d:${(i * 0.37) % 5}s;--t:${4 + ((i * 7) % 5)}s;--c:${['#ffc63d', '#e8405a', '#f6faf5', '#3fb98a', '#8fd0e8'][i % 5]}"></i>`).join('');
-function tvUI() { const s = step(); return `<div id="tv" ${lookAttrs()}><i class="sky"></i><div class="stage" id="stage" data-own-style="1"><div class="tvs" data-k="t-${['ready', 'play', 'score'].includes(s) ? 'game' : s}-${s === 'lobby' || s === 'final' ? '' : cur()}">${stageTv(s)}</div></div>${['lobby', 'wheel'].includes(s) ? '' : roundProgress()}<div class="tvx">${btn('full', 'Full screen', 'soft sm')}${btn('role', 'Exit', 'soft sm', 'data-r=""')}</div></div>`; }
+function tvUI() { const s = step(); return `<div id="tv" ${lookAttrs(screenLook(screenOf(s)))}><i class="sky"></i><div class="stage" id="stage" data-own-style="1"><div class="tvs" data-k="t-${['ready', 'play', 'score'].includes(s) ? 'game' : s}-${s === 'lobby' || s === 'final' ? '' : cur()}">${stageTv(s)}</div></div>${['lobby', 'wheel'].includes(s) ? '' : roundProgress()}<div class="tvx">${btn('full', 'Full screen', 'soft sm')}${btn('role', 'Exit', 'soft sm', 'data-r=""')}</div></div>`; }
 const scan = () => `<div class="scan">${qr()}<p><b>Scan to join</b>Late players welcome</p></div>`;
 function stageTv(s) {
   const g = cur(), x = G[g], many = P.length > 8 ? 'many' : '';
@@ -1098,7 +1114,9 @@ const ACT = {
   skip() { const g = cur(), b = clone(S.setup), l = clone(S.live); setOn(GAMES.map(x => x.id).filter(x => x !== g)); ACT.begin(); toast(`${G[g].n} skipped`, () => { put('setup', b); put('live', l); }); },
   len(d) { const g = d.g; put('setup', { ...S.setup, len: { ...S.setup?.len, [g]: Math.max(10, Math.min(['quiz','wheel'].includes(g)?120:300, lenOf(g) + 5 * +d.d)) } }); draw(); },
   lap(d) { const s = Math.min(lenOf(cur()), Math.round(el() * 10) / 10); if (s <= 0 || !clk()?.on || step()!=='play') return; change(cur(), o => { o.v[d.k2] = { s }; o.ok??={};o.ok[d.k2]=sig(o.v[d.k2]); }); SND.ding(1); draw(); },
-  tvview(d) { sheet.view = d.v; draw(); }, tvdesign(d) { put('setup', { ...S.setup, tv: { ...DESIGNS[+d.i][1] } }); draw(); }, tvset(d) { if (d.k2 === 'l') sheet.view = 'lobby'; put('setup', { ...S.setup, tv: { ...tvLook(), [d.k2]: d.v } }); draw(); },
+  tvview(d) { sheet.view = d.v; draw(); }, tvdesign(d) { const v = designView(), all = allLooks(), o = DESIGNS[+d.i][1]; all[v] = { ...all[v], ...o, ...(v === 'lobby' ? {} : { l: all[v].l }) }; saveLooks(all); draw(); },
+  tvset(d) { const v = designView(), all = allLooks(); all[v][d.k2] = d.v; saveLooks(all); draw(); },
+  tvall() { const old = clone(S.setup), all = allLooks(), { l, ...look } = all[designView()]; for (const v in all) all[v] = { ...all[v], ...look }; saveLooks(all); draw(); toast('All three screens match', () => put('setup', old)); },
   split(d) { const n = +d.n; pick = null; put('setup', { ...S.setup, split: n }); put('wheel', { ...res('wheel'), r: fresh(), v: {}, who: [...P], teams: n ? splitTeams(n) : null }); draw(); },
   draw() { const g = cur(); pick = null; put(g, { ...res(g), teams: drawTeams(g), v: {}, r: fresh(), who: [...who(g)] }); draw(); },
   swap(d) { const p = +d.i; if (pick === null || pick === p) { pick = pick === p ? null : p; return draw(); } const a = pick; pick = null; const g = cur(); put(g, { ...res(g), r: fresh(), v: {}, teams: res(g).teams.map(t => t.map(x => (x === a ? p : x === p ? a : x))) }); draw(); },

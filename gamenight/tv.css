@@ -171,3 +171,12 @@
 :is(#tv,.tvp) .lob .entrance h2{position:relative;margin-top:44px;font:400 132px/1.05 var(--d);letter-spacing:-.035em;max-width:1700px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 20px .08em;color:inherit;text-shadow:none;animation:rises .55s .38s var(--ease) both}
 :is(#tv,.tvp) .lob .entrance p{position:relative;font:400 60px/1.2 var(--d);color:var(--star);text-shadow:none;animation:rises .55s .5s var(--ease) both}@keyframes rises{from{transform:translateY(50px);opacity:0}}
 :is(#tv,.tvp) .lob .entrance.leave :is(.yoke,h2,p),.entrance.leave::before{opacity:0;animation:none;transition:opacity .4s}
+/* the small pictures in TV design, one kind for each screen */
+.mini .sky::before,.mini .sky::after{animation:none!important}
+.mini[data-v=game] .yoke,.mini[data-v=scores] .yoke{top:auto;bottom:0;height:11%!important}
+.tvp.mini[data-v=game]:not(.solo-chip) .chip{left:11%;width:27%;height:48%;bottom:30%;border-radius:50%;background:none;box-shadow:none;border:30px solid var(--acc)}.mini[data-v=game]:not(.solo-chip) .chip::after{display:none}
+.tvp.mini[data-v=game] .chip+.chip{left:auto;right:8%;width:42%;height:70%;bottom:19%;border:0;border-radius:60px;background:url(art/scoop.jpg) 50%/cover;box-shadow:var(--surf-sh)}
+.tvp.mini[data-v=scores]:not(.solo-chip) .chip{left:8%;width:46%;height:52%;bottom:19%;border-radius:0;box-shadow:none;background:linear-gradient(var(--acc),var(--acc)) 50% 100%/30% 100% no-repeat,linear-gradient(var(--fg2),var(--fg2)) 0 100%/30% 66% no-repeat,linear-gradient(var(--fg2),var(--fg2)) 100% 100%/30% 46% no-repeat}.mini[data-v=scores]:not(.solo-chip) .chip:first-of-type::after{display:none}
+.tvp.mini[data-v=scores] .chip+.chip{left:auto;right:8%;width:32%;height:70%;bottom:19%;border-radius:60px;background:var(--surf);box-shadow:var(--surf-sh)}.tvp.mini[data-v=scores] .chip+.chip::after{display:block;inset:18% 18% auto;height:10%;box-shadow:0 100px 0 var(--fg2),0 180px 0 var(--fg2)}.tvp.mini[data-v=scores]:not(.solo-chip) .chip:not(.chip+.chip)::after{display:none}
+.sign-content h1{padding-bottom:.12em}
+.mini[data-b=fall]>.sky{zoom:.3}

@@ -53,7 +53,7 @@ Each one keeps its own players and scores. The TV and every phone follow the one
 
 ## TV design
 
-Open **Settings → TV design**. Pick one of the 12 ready-made designs, or mix your own starting screen layout, texture (glass, soft 3D or knitted), colors, border and background. The backgrounds include a Christmas tree, a snowy cabin and ornaments. **Color gradient** is off unless you turn it on. The TV changes right away, phones use the same background, and new game nights start with the same design.
+Open **Settings → TV design**. The Welcome, Game and Scores screens each have their own look, and changing one never changes the others. Pick one of the 12 ready-made designs, or mix your own Welcome layout, texture (glass, soft 3D or knitted), colors, border and background. The backgrounds include a Christmas tree, a snowy cabin and ornaments. **Color gradient** is off unless you turn it on. The TV changes right away, phones use the Welcome background, and new game nights start with the same design.
 
 ## Local development
 

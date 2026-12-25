@@ -330,11 +330,7 @@ small strong{display:inline-block;padding:0 7px;margin-right:3px;border-radius:6
 
 /* ---------- choosing the TV's look (the designs themselves are in tv.css) */
 .poster-do{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.tvp-wrap{position:sticky;top:0;z-index:2;display:grid;gap:8px;padding:8px;margin:0 -8px;border-radius:22px;background:#0d352ef2;box-shadow:0 12px 24px -10px #000a}
-.designs{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.designs button{display:grid;gap:8px;padding:7px 7px 10px;border-radius:18px;background:#ffffff14;font-size:15px;box-shadow:inset 0 0 0 1px #ffffff1f}.designs [aria-pressed=true]{box-shadow:0 0 0 3px var(--star)}
-.mix{display:grid;gap:8px}.opts{display:flex;flex-wrap:wrap;gap:8px}.opts button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 15px;border-radius:13px;background:#ffffff1a;box-shadow:inset 0 1px 0 #ffffff33;font-weight:700;font-size:15px}.opts [aria-pressed=true]{background:var(--wool);color:var(--ink)}
 .dot{width:20px;height:20px;border-radius:50%;background:var(--g);box-shadow:0 0 0 2px #ffffff8c}
-@media(min-width:664px){.designs{grid-template-columns:repeat(4,1fr)}}
 @media(prefers-reduced-transparency:reduce){:root{--glass:#1a4d44;--bar:#3d0b18}.sheet{background:#12423a}}
 @media(min-width:664px) and (orientation:landscape){
   .choose{grid-template:1fr auto/1.1fr 1fr}.scene{grid-area:1/1/3/2}
@@ -345,3 +341,17 @@ small strong{display:inline-block;padding:0 7px;margin-right:3px;border-radius:6
 .way b{white-space:nowrap}
 @media(max-width:345px){.door h1{font-size:38px}.enter{min-height:72px;padding-inline:20px}.enter b{font-size:21px}.enter .pic:nth-child(3),.way small{display:none}.way{min-height:58px;padding:10px 13px;gap:10px}.way b{font-size:15px}}
 .pass .big .pic{animation:arrived .7s .1s cubic-bezier(.2,1.3,.4,1) both}@keyframes arrived{from{transform:scale(.3) rotate(-12deg);opacity:0}}
+/* TV design: the preview stays put, every option is a picture of what it does */
+.sheet:has(.studio){height:105.88dvh;background:#12423a}
+.studio{position:sticky;top:-26px;z-index:2;display:grid;gap:10px;margin:0 -20px;padding:14px 20px 14px;background:#12423a;box-shadow:0 -8px 0 #12423a,0 14px 18px -14px #000b}
+.pick{display:grid;gap:12px}.pick h2{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:19px}.pick h2 small{font:500 15px/1.3 var(--b);letter-spacing:0;color:var(--soft)}
+.pick>div{display:grid;gap:12px 10px}.of2>div{grid-template-columns:1fr 1fr}.of3>div{grid-template-columns:repeat(3,1fr)}.of4>div{grid-template-columns:repeat(4,1fr)}
+.pick button{display:grid;align-content:start;gap:8px;border-radius:14px;text-align:center}.pick button b{font-size:14px;line-height:1.25;font-weight:600;color:var(--soft)}
+.pick .mini,.strip{box-shadow:0 0 0 1px #ffffff2e;transition:box-shadow .15s}.pick button:active{transform:scale(.97)}
+.pick [aria-pressed=true] :is(.mini,.strip){box-shadow:0 0 0 3px #12423a,0 0 0 6px var(--star)}.pick [aria-pressed=true] b{color:var(--wool);font-weight:800}
+.ready>div{grid-auto-flow:column;grid-auto-columns:168px;gap:14px;overflow-x:auto;scroll-snap-type:x proximity;margin:-7px -20px 0;padding:7px 20px 6px;scroll-padding:20px;scrollbar-width:none}.ready>div::-webkit-scrollbar{display:none}.ready button{scroll-snap-align:start}
+.of4 .mini{aspect-ratio:1.15}.solo-chip .chip{left:20%!important;width:60%!important;height:54%!important;bottom:23%!important}
+.dots>div{grid-template-columns:repeat(5,1fr)}.dots button{justify-items:center}.pick .dot{width:52px;height:52px;border-radius:50%;background:var(--g);box-shadow:inset 0 0 0 2px #ffffff4d;transition:box-shadow .15s}.pick [aria-pressed=true] .dot{box-shadow:0 0 0 3px #12423a,0 0 0 6px var(--star)}
+.strip{height:44px;border-radius:11px;background:var(--trim) 50%/auto 100% repeat-x}.strip[data-t=none]{background:#ffffff12}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:72px;padding:12px 16px;border-radius:18px;background:#ffffff14;text-align:left}.switch b{display:block}.switch small{display:block;font-size:14px;color:var(--soft)}
+.switch i{flex:none;position:relative;width:58px;height:34px;border-radius:20px;background:#041c17;box-shadow:inset 0 2px 5px #0008;transition:background .2s}.switch i::after{content:'';position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:var(--wool);box-shadow:0 2px 5px #0007;transition:translate .2s var(--ease)}.switch[aria-checked=true] i{background:var(--star)}.switch[aria-checked=true] i::after{translate:24px 0}
