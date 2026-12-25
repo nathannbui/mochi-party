@@ -157,10 +157,10 @@ input[type=number]{appearance:textfield;-moz-appearance:textfield}input::-webkit
 .avatar-preview.expanded,.avatar-preview.fixed-preview{position:sticky;top:0;z-index:2;background:#14473eF2;border-radius:16px;padding:10px;margin:-6px -4px}
 .customize{display:flex;align-items:center;gap:7px;border-radius:11px;min-height:44px;margin-top:8px;padding:0 15px;background:var(--mist);font-size:15px;font-weight:700}
 .looks{display:grid;gap:14px}
-.picks{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 0;padding:0 0 2px}
-.picks button{position:relative;width:calc(100%/6);min-height:62px;display:grid;place-items:center;border-radius:14px}
-.picks .pic{width:min(86%,56px);height:auto;aspect-ratio:1;transition:.2s var(--ease)}
-.picks [aria-pressed=true] .pic{box-shadow:0 0 0 3px var(--deep),0 0 0 6px var(--star)}
+.picks{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 7px;justify-items:center;padding:4px 0 8px}
+.picks button{position:relative;width:100%;min-height:66px;display:grid;place-items:center;border-radius:14px}
+.picks .pic{width:clamp(48px,16.47vw,68px);height:clamp(48px,16.47vw,68px);transition:.2s var(--ease)}
+.picks [aria-pressed=true] .pic{box-shadow:0 0 0 3px var(--deep),0 0 0 7px var(--star)}
 .picks :disabled{opacity:.25;filter:grayscale(1)}
 .portrait-colors,.closet-panel{display:grid;gap:14px}
 .color-label{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;font-weight:800}.color-label small{font-size:14px;color:var(--ink2);font-weight:500}
@@ -369,4 +369,3 @@ main.screen:first-child{padding-top:calc(22px + env(safe-area-inset-top))}
 [data-k=join]>.mochi{--w:104px;margin:8px auto 0}main.screen[data-k=join]{padding-top:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));gap:12px}
 [aria-invalid=true]{box-shadow:inset 0 2px 6px #0006,0 0 0 2px var(--rose)!important}
 @media(pointer:coarse){#joinform:has(#nm:focus) .looks,.join:has(#nm:focus)>.link{display:none}}
-[data-k=join] #joinform>.btn{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom));z-index:3;box-shadow:inset 0 1px 0 #fff9,0 8px 20px -8px #000a}
