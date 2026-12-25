@@ -129,7 +129,7 @@
 [data-c=snow] .knit.spark{color:#8fa6b5}[data-c=snow] .knit.bell{color:#d69412}[data-c=snow] .knit.gift{color:#c8203a}[data-c=snow] .knit.tree{color:#17724f}
 :is(#tv,.tvp) .race-teams{max-width:1350px}
 /* quiz */
-.quiz{position:absolute;inset:50px 110px 100px;display:flex;flex-direction:column;justify-content:center;gap:34px}.quiz .qhead{justify-content:flex-start;gap:26px;min-height:80px}:is(#tv,.tvp) .quiz h1{font-size:76px}:is(#tv,.tvp) .quiz h1.long{font-size:58px}:is(#tv,.tvp) .quiz .wt{min-width:110px;height:80px;font-size:40px;border-radius:20px}
+.quiz{position:absolute;inset:50px 110px 100px;display:flex;flex-direction:column;justify-content:center;gap:34px}.quiz .qhead{justify-content:flex-start;gap:26px;min-height:80px}:is(#tv,.tvp) .qlv{padding:9px 24px;border-radius:40px;font-size:28px}:is(#tv,.tvp) .quiz h1{font-size:76px}:is(#tv,.tvp) .quiz h1.long{font-size:58px}:is(#tv,.tvp) .quiz .wt{min-width:110px;height:80px;font-size:40px;border-radius:20px}
 .quiz .tiles{grid-template-columns:1fr 1fr;gap:26px}.quiz .tile{min-height:150px;padding:20px 30px 20px 22px;gap:24px;border-radius:26px;font-size:42px;box-shadow:inset 0 -9px 0 #0003}.quiz .tile i{width:88px;height:88px;border-radius:20px;font-size:40px}.quiz .tile em{max-width:270px;justify-content:flex-end}:is(#tv,.tvp) .quiz .tile .pic{width:56px;height:56px}.quiz .tile.right{outline-width:9px;outline-offset:4px}
 .quiz .cast{align-self:center;margin-top:6px}
 

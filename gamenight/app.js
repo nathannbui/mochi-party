@@ -1,8 +1,8 @@
 // Mochi Party. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig, DICE_GAMES } from './rules.mjs?v=20261225-65';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-65';
-import { paintPortraits } from './portraits.mjs?v=20261225-65';
+import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig, DICE_GAMES } from './rules.mjs?v=20261225-66';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-66';
+import { paintPortraits } from './portraits.mjs?v=20261225-66';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -681,7 +681,7 @@ function stageHost(s) {
   if (s === 'intro') { const ok = teamsOk(g);
     const split = g === 'wheel' ? `<div class="split" role="group" aria-label="How to play">${[0, 2, 3, 4].map(n => `<button data-a="split" data-n="${n}" aria-pressed="${(res(g).teams?.length || 0) === n}" ${n && who(g).length < n ? 'disabled' : ''}>${n ? n + ' teams' : 'Solo'}</button>`).join('')}</div>` : '';
     const teams = g === 'wheel' && !teamed(g) ? `<section class="card"><h2>Who plays together</h2>${split}<p class="fine">Everyone takes their own turn and keeps their own money.</p></section>` : teamed(g) ? `<section class="card"><h2>${split ? 'Who plays together' : 'Teams'}</h2>${split}${ok ? `<p class="fine">${pick === null ? 'To swap two people, tap one and then the other.' : `Now tap who trades places with ${E(name(pick))}.`}</p><div class="teams">${res(g).teams.map((t, j) => `<div data-k="tm${j}">${x.k==='race'||split?`<b class="race-label">${teamName(j)}</b>`:''}${t.map(i => `<button data-a="swap" data-i="${i}" aria-pressed="${pick === i}">${pic(i)}${E(name(i))}</button>`).join('')}</div>`).join('')}</div>${btn('draw', 'Shuffle teams', 'soft')}` : `<p>${x.k==='race'?'Split everyone into two balanced teams.':P.length % 2 ? 'Pairs, plus one team of three.' : 'Everyone gets a random partner.'}</p>${btn('draw', 'Draw teams', 'gold')}`}</section>` : '';
-    return [`${art(g)}<section class="card"><h1>${x.n}</h1><p>${x.how}</p><p class="need"><b>You need</b> ${needOf(g)}</p><p class="win">${winText(g)}</p>${olympicIntro(g)}${timeLine(g)}${diceLine(g)}${x.k === WHEEL ? `<button class="line" data-a="sheet" data-s="phrases"><span>Phrases</span><em>${phr ? phr.length + ' ready. ' : ''}See or add</em></button>` : ''}${x.k === QUIZ ? `<button class="line" data-a="sheet" data-s="questions"><span>Questions</span><em>${qs ? qs.length + ' ready. ' : ''}See or add</em></button>` : ''}</section>${teams}<div class="quiet-links">${link('lobby', 'Back to Tonight')}${GAMES.filter(g => !points(g.id)).length > 1 ? link('skip', 'Skip this game') : ''}</div>`,
+    return [`${art(g)}${x.k === QUIZ ? levelPick() : ''}<section class="card"><h1>${x.n}</h1><p>${x.how}</p><p class="need"><b>You need</b> ${needOf(g)}</p><p class="win">${winText(g)}</p>${olympicIntro(g)}${timeLine(g)}${diceLine(g)}${x.k === WHEEL ? `<button class="line" data-a="sheet" data-s="phrases"><span>Phrases</span><em>${phr ? phr.length + ' ready. ' : ''}See or add</em></button>` : ''}${x.k === QUIZ ? `<button class="line" data-a="sheet" data-s="questions"><span>Your questions</span><em>${qs ? qs.length + ' ready. ' : ''}See or add</em></button>` : ''}</section>${teams}<div class="quiet-links">${link('lobby', 'Back to Tonight')}${GAMES.filter(g => !points(g.id)).length > 1 ? link('skip', 'Skip this game') : ''}</div>`,
     x.k==='race'?btn('startRace','Start team race','gold',ok?'':'disabled'):
     x.k==='translate'?btn('firstPhrase','Show first phrase','gold',sending?'disabled':''):
     x.k==='beat'?btn('firstBeat','Start first turn','gold'):
@@ -828,10 +828,13 @@ function phrasesUI() { loadPhr(); return `<h1>Phrases</h1><p>They play in this o
 
 // ================= Christmas Quiz. The server keeps the right answer until the question closes.
 const FAMILY = ['Who takes the longest to open presents?', 'Who always falls asleep first on Christmas?', 'What is Mom’s favorite Christmas song?', 'Where did we spend Christmas last year?', 'Who once broke an ornament?', 'What dish does Dad always go back for?', 'Who still believed in Santa the longest?', 'What was the best family trip we ever took?'];
-let qsBusy = false;
+let qsBusy = false, qlv = null;
+const LEVELS = ['Mix', 'Medium', 'Hard', 'Very hard'];
+const levelTag = q => (q.l ? `<b class="qlv">${LEVELS[q.l]}</b>` : '');
+function levelPick() { const at = qlv ?? quizOn()?.lv ?? 0; return `<section class="card"><h2>How hard?</h2><div class="split" role="group" aria-label="How hard">${LEVELS.map((t, n) => `<button data-a="qlevel" data-n="${n}" aria-pressed="${at === n}">${t}</button>`).join('')}</div><p class="fine">${at ? `20 built-in ${LEVELS[at].toLowerCase()} questions.` : 'Your questions first, then built-in ones from medium to very hard.'}</p></section>`; }
 function loadQs() { if (qsBusy || qs || !net.host) return; qsBusy = true; net.questions().then(l => { qs = l; draw(); }).catch(() => {}).finally(() => setTimeout(() => (qsBusy = false), 3000)); }
 async function saveQs(list) { const l = await net.questions(list); qs = l; }
-function questionsUI() { loadQs(); return `<h1>Quiz questions</h1><p>They’re asked in this order, newest first. This list shows the right answers, so keep it to yourself.</p>${btn('sheet', `${ic('plus')} Add a question`, 'gold', 'data-s="question"')}${qs ? `<ol class="order">${qs.map((q, i) => `<li data-k="qq${i}"><span>${E(q.t)}<small>${E(q.a[0])}</small></span><button class="x2" data-a="sheet" data-s="question" data-i="${i}" aria-label="Edit question ${i + 1}">${ic('pencil')}</button></li>`).join('') || '<li><span>No questions yet</span></li>'}</ol>` : '<p>Loading…</p>'}`; }
+function questionsUI() { loadQs(); return `<h1>Quiz questions</h1><p>In a Mix game, yours are asked first, newest at the top. The quiz also has 60 built-in questions, medium to very hard: choose how hard when you start.</p><p>This list shows the right answers, so keep it to yourself.</p>${btn('sheet', `${ic('plus')} Add a question`, 'gold', 'data-s="question"')}${qs ? `<ol class="order">${qs.map((q, i) => `<li data-k="qq${i}"><span>${E(q.t)}<small>${E(q.a[0])}</small></span><button class="x2" data-a="sheet" data-s="question" data-i="${i}" aria-label="Edit question ${i + 1}">${ic('pencil')}</button></li>`).join('') || '<li><span>No questions yet</span></li>'}</ol>` : '<p>Loading…</p>'}`; }
 function questionUI(i) {
   loadQs(); const q = i === undefined ? null : qs?.[i]; if (i !== undefined && !q) return '<h1>That question was deleted</h1>';
   const f = (k, t, v, max, ph) => `<label for="qf-${k}">${t}</label><input id="qf-${k}" data-ef="${k}" maxlength="${max}" autocomplete="off" placeholder="${ph}" value="${E(ef[k] ?? v ?? '')}">`;
@@ -847,14 +850,14 @@ const rightN = (q, i) => q.tally[i]?.n || 0;
 const tiles = (q, o = {}) => `<div class="tiles">${q.a.map((t, c) => { const cls = `t${c} ${q.open ? (o.mine === c ? 'mine' : o.mine !== undefined ? 'dimmed' : '') : q.right === c ? 'right' : 'dimmed'}`, inner = `<i>${'ABCD'[c]}</i><span>${E(t)}</span>${!q.open && q.right === c ? ic('check') : ''}${!q.open && o.faces ? `<em>${P.filter(i => q.picks[i] === c).map(i => pic(i)).join('')}</em>` : ''}`; return o.a ? `<button class="tile ${cls}" data-a="${o.a}" data-c="${c}" ${o.d || ''} ${late(q) ? 'disabled' : ''}>${inner}</button>` : `<div class="tile ${cls}">${inner}</div>`; }).join('')}</div>`;
 function quizMe(host) {
   const q = quizOn(); if (!q) return `<div class="card pass"><h1>Christmas Quiz</h1><p>The first question is on its way.</p></div>`;
-  const mine = myPick(q), playing = joined(), done = mine !== undefined || q.picked.includes(me), head = `<div class="qhead"><p class="hint">Question ${q.num} of ${q.total}</p>${clockQ(q)}</div><h1 class="ask">${E(q.t)}</h1>`;
+  const mine = myPick(q), playing = joined(), done = mine !== undefined || q.picked.includes(me), head = `<div class="qhead"><p class="hint">Question ${q.num} of ${q.total}</p>${levelTag(q)}${clockQ(q)}</div><h1 class="ask">${E(q.t)}</h1>`;
   if (reading(q)) return `<div class="wp">${head}<p class="say">Answers in a moment…</p></div>`;
   if (q.open) return `<div class="wp">${head}${playing && !done ? tiles(q, { a: 'qa' }) : tiles(q, { mine })}<p class="say">${late(q) ? 'Time’s up!' : !playing ? `${q.picked.length} of ${P.length} answered` : done ? 'Locked in. Waiting for everyone else.' : 'Tap your answer. You only get one try.'}</p></div>`;
   return `<div class="wp">${head}${playing ? `<p class="verdict ${mine === q.right ? 'yep' : ''}">${mine === q.right ? 'You got it!' : mine === undefined ? 'No answer' : 'Not this time'}</p>` : ''}${tiles(q)}${playing ? `<p class="say">You have ${rightN(q, me)} right so far.</p>` : ''}</div>`;
 }
 const quizLead = q => `<div class="cash">${[...P].sort((a, b) => rightN(q, b) - rightN(q, a) || (q.tally[a]?.ms || 0) - (q.tally[b]?.ms || 0) || a - b).map(i => `<span data-k="qz${i}">${pic(i)}<em>${E(name(i))}</em><strong>${rightN(q, i)} right</strong></span>`).join('')}</div>`;
 function quizHost() {
-  loadQs(); const q = quizOn(); if (!q) return [`<div class="card"><h1>Christmas Quiz</h1><p>Ready when you are.</p></div>`, btn('qnext', 'Start the quiz', 'gold')];
+  loadQs(); const q = quizOn(); if (!q) return [`<div class="card"><h1>Christmas Quiz</h1><p>Ready when you are.</p></div>${levelPick()}`, btn('qnext', 'Start the quiz', 'gold')];
   const need = q.open && !reading(q) && !late(q) ? P.filter(i => !net.seats.includes(i) && !q.picked.includes(i)) : [];
   const body = `${quizMe(1)}${need.map(i => `<section class="card" data-k="qh${i}"><p class="mate">${pic(i)}<b>Answer for ${E(name(i))}</b></p>${tiles(q, { a: 'qa', d: `data-for="${i}"` })}</section>`).join('')}${q.open ? '' : quizLead(q)}`;
   if (q.open) return [body, btn('qshut', 'Show the answer', 'soft')];
@@ -862,7 +865,7 @@ function quizHost() {
 }
 function tvQuiz() {
   const q = quizOn(); if (!q) return `<div class="quiz"><h1>Christmas Quiz</h1><p class="how">Phones ready!</p></div>`;
-  return `<div class="quiz" data-k="qn${q.num}"><div class="qhead"><p class="lab">Question ${q.num} of ${q.total}</p>${clockQ(q)}</div><h1 class="${q.t.length > 60 ? 'long' : ''}">${E(q.t)}</h1>${reading(q) ? '<p class="how">Get your phone ready…</p>' : tiles(q, { faces: 1 })}${cast(P.map(i => `<span data-k="qc${i}" class="${q.open ? (q.picked.includes(i) ? 'ok' : '') : q.picks[i] === q.right ? 'ok' : ''}">${pic(i)}<b>${E(name(i))}</b>${q.open ? '' : `<em class="tally">${rightN(q, i)}</em>`}</span>`), 16)}</div>`;
+  return `<div class="quiz" data-k="qn${q.num}"><div class="qhead"><p class="lab">Question ${q.num} of ${q.total}</p>${levelTag(q)}${clockQ(q)}</div><h1 class="${q.t.length > 60 ? 'long' : ''}">${E(q.t)}</h1>${reading(q) ? '<p class="how">Get your phone ready…</p>' : tiles(q, { faces: 1 })}${cast(P.map(i => `<span data-k="qc${i}" class="${q.open ? (q.picked.includes(i) ? 'ok' : '') : q.picks[i] === q.right ? 'ok' : ''}">${pic(i)}<b>${E(name(i))}</b>${q.open ? '' : `<em class="tally">${rightN(q, i)}</em>`}</span>`), 16)}</div>`;
 }
 
 // ================= Fortune Wheel. The server deals the letters; these only draw what it sends.
@@ -1347,7 +1350,8 @@ const ACT = {
   signout() { net.logout(); setRole(''); },
   // quiz
   async qa(d) { const q = quizOn(), c = +d.c, m = q && { id: q.id, num: q.num, c }; if (!m) return; const own = d.for === undefined; if (own) { if (myPick(q) !== undefined) return; qpick = m; draw(); } try { await (own ? net.player(me, { quiz: m }) : net.hostQuiz({ ...m, for: +d.for })); net.refresh(); } catch (x) { if (own) qpick = null; oops(x); draw(); } },
-  async qnext() { const q = quizOn(); await guard(async () => { live({ step: 'play' }); if (q?.open) return; await flush(); await net.hostQuiz({ next: 1, id: res('quiz').r, num: q?.num, sec: lenOf('quiz') }); await net.refresh(); }); },
+  async qnext() { const q = quizOn(); await guard(async () => { live({ step: 'play' }); if (q?.open) return; await flush(); await net.hostQuiz({ next: 1, id: res('quiz').r, num: q?.num, sec: lenOf('quiz'), ...(qlv === null ? {} : { level: qlv }) }); await net.refresh(); }); },
+  qlevel(d) { qlv = +d.n; draw(); },
   async qshut() { const q = quizOn(); if (q) await guard(async () => { await net.hostQuiz({ shut: 1, id: q.id, num: q.num }); await net.refresh(); }); },
   qfinish() { const q = quizOn(); if (!q || q.open) return; change('quiz', o => { o.v = {}; for (const i of P) o.v['p' + i] = { n: rightN(q, i), ms: q.tally[i]?.ms || 0 }; o.done = true; o.who = [...P]; }); live({ step: 'results' }); draw(); },
   qidea() { const at = FAMILY.indexOf(ef.t); ef.t = FAMILY[at < 0 ? Math.floor(Math.random() * FAMILY.length) : (at + 1) % FAMILY.length]; document.activeElement?.blur?.(); draw(); },
