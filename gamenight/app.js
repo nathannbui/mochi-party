@@ -1,8 +1,8 @@
-// Christmas Game Night. One page with three views: a player's phone, the host's phone and the TV.
+// Mochi Party. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-49';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-49';
-import { paintPortraits } from './portraits.mjs?v=20261225-49';
+import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-52';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-52';
+import { paintPortraits } from './portraits.mjs?v=20261225-52';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -26,7 +26,7 @@ const NEW_GAMES = [
     need: 'One straw and plate each, plus large pom-poms wider than the straws' },
 ];
 const OLYMPICS=[
-  {id:'vietnamese',n:'Test Your Vietnamese',c:'brain',k:'translate',format:'5 phrases',how:'Translate each phrase into English out loud. The host reveals the answer, then marks everyone who got it right.',need:'A host to check answers. Edit the five phrases before you start.',win:'Most correct translations wins.'},
+  {id:'vietnamese',n:'Test Your Vietnamese',c:'brain',k:'translate',format:'Your own phrases',how:'Translate each phrase into English out loud. The host reveals the answer, then marks everyone who got it right.',need:'A host to check answers. Add your own phrases before you start.',win:'Most correct translations wins.'},
   {id:'onbeat',n:'Say the Word on Beat!',c:'brain',k:'beat',format:'8 beats',how:'Take turns. Say each word as its card lights up. The host counts how many you get right on the beat.',need:'A clear view of the TV or phone',win:'Most words on beat out of eight wins.'},
   {id:'shiver',n:'Brr! I’m Shivering!',c:'quick',k:COUNT,t:60,u:'sticky notes',how:'Stick the same number of notes on each player’s clothes. Shake them off without using your hands. Count the ones that fall before time runs out.',need:'An equal stack of sticky notes per player',win:'Most sticky notes shaken off wins.'},
   {id:'icefish',n:'Ice Fishing',c:'team',k:'race',duo:1,format:'First to finish',how:'Give each team the same number of paper fish. Flap sheets of paper to fan the fish across the floor into your pan. No touching the fish!',need:'Two pans, paper fish and sheets of paper',win:'First team with every fish in its pan wins.'},
@@ -118,7 +118,7 @@ function words(g, v) {
   if (v.give) return 'Gave up';
   if (t === DISTANCE) return x ? -x + (x === -1 ? ' inch away' : ' inches away') : 'Inside, 0 inches';
   if(t==='race')return v.place===1?'Winners':'Runners-up';
-  if(t==='translate'||t==='beat')return v.n+(t==='translate'?' / 5 correct':' / 8 on beat');
+  if(t==='translate'||t==='beat')return v.n+(t==='translate'?` / ${v.of||5} correct`:' / 8 on beat');
   if (t === DUEL) return v.place === 1 ? 'Champion' : v.place === 2 ? 'Finalist' : v.place === 3 ? 'Semifinalist' : ord(v.place) + ' place';
   if (t === QUIZ) return `${v.n} right`; if (t === WHEEL) return cash(x); if (t === COUNT) return `${x} ${one(x, G[g].u)}`; if (t === MATCH) return `${x} right`;
   if (v.out) return G[g].cups ? `Didn’t finish, ${v.c} cup${v.c === 1 ? '' : 's'}` : 'Didn’t finish';
@@ -354,8 +354,12 @@ function teamBoard(g,winner=-1){
   return `<div class="race-teams n${(res(g).teams||[]).length}">${(res(g).teams||[]).map((team,i)=>`<section><h3>${teamName(i)}${winner===i?' wins':''}</h3>${team.map(p=>`<div>${pic(p)}<span>${E(name(p))}</span></div>`).join('')}</section>`).join('')}</div>`;
 }
 function phraseEditor(){
-  return `<h1>Vietnamese phrases</h1><p class="fine">Reveal the English meaning after everyone guesses.</p><form id="translateform">${sheet.pairs.map((pair,i)=>`<fieldset class="pair"><legend>Phrase ${i+1}</legend>${['vi','en'].map(lang=>`<label>${lang==='vi'?'Vietnamese':'English'}<input required lang="${lang}" maxlength="60" data-pair="${i}" data-lang="${lang}" value="${E(pair[lang])}"></label>`).join('')}</fieldset>`).join('')}<button class="btn gold" ${sending?'disabled':''}>Save phrases</button></form>`;
+  const list=sheet.pairs;
+  return `<h1>Vietnamese phrases</h1><p class="fine">Add as many as you like, up to ${MAX_PHRASES}. The game goes through them in this order.</p><form id="translateform" novalidate>${list.map((pair,i)=>`<fieldset class="pair" data-k="pair${pair.k}"><legend>Phrase ${i+1}</legend>${list.length>1?`<button type="button" class="drop" data-a="dropPhrase" data-i="${i}" aria-label="Delete phrase ${i+1}">${ic('trash')}</button>`:''}${['vi','en'].map(lang=>`<label>${lang==='vi'?'Vietnamese':'English'}<input lang="${lang}" maxlength="60" autocomplete="off" data-pair="${i}" data-lang="${lang}" value="${E(pair[lang])}"></label>`).join('')}</fieldset>`).join('')}
+  ${list.length<MAX_PHRASES?`<button type="button" class="btn soft" data-a="addPhrase">${ic('plus')} Add a phrase</button>`:`<p class="fine">That’s the most you can have. Delete one to add another.</p>`}<p class="err" role="alert">${E(sheet.err||'')}</p><button class="btn gold" ${sending?'disabled':''}>Save phrases</button></form>`;
 }
+let pairKey=0;
+const withKeys=pairs=>pairs.map(p=>({...p,k:pairKey++}));
 function phraseAction(fn){
   const at=net.e,g=cur(),s=step();
   return guard(async()=>{const pairs=await net.translations();if(at===net.e&&g===cur()&&step()===s)fn(pairs);});
@@ -385,15 +389,15 @@ function olympicStage(s,host=false){
   }
   if(s==='review'){
     if(!host)return stageBox(`<h1>${G[g].n}</h1><p>The host is checking the scores.</p>`);
-    return [`<section class="card"><h2>Check scores</h2>${rows(g).map(r=>`<div class="line">${pic(r.p[0])}<span>${E(label(r))}</span>${stepper('adjustSpoken',val(g,r.k).n,g==='onbeat'?' / 8':' / 5',`data-r="${r.k}"`)}</div>`).join('')}</section>`,btn('finish','Show the results','gold')];
+    return [`<section class="card"><h2>Check scores</h2>${rows(g).map(r=>`<div class="line">${pic(r.p[0])}<span>${E(label(r))}</span>${stepper('adjustSpoken',val(g,r.k).n,g==='onbeat'?' / 8':` / ${val(g,r.k).of||5}`,`data-r="${r.k}"`)}</div>`).join('')}</section>`,btn('finish','Show the results','gold')];
   }
   if(s==='translate'){
     const {card,phrase,answer,marks}=l;
-    const h=stageBox(`<p class="lab">Phrase ${card+1} of 5. Translate it into English.</p><h1 lang="vi">${E(phrase)}</h1>${answer?`<h2>${E(answer)}</h2>`:'<p>Say your answer out loud.</p>'}`);
+    const h=stageBox(`<p class="lab">Phrase ${card+1} of ${marks.length}. Translate it into English.</p><h1 lang="vi">${E(phrase)}</h1>${answer?`<h2>${E(answer)}</h2>`:'<p>Say your answer out loud.</p>'}`);
     if(!host)return h;
     if(!answer)return [h,btn('revealPhrase','Reveal answer','gold',sending?'disabled':'')];
     const selected=marks[card];
-    return [h+`<section class="card"><h2>Who got it right?</h2><p class="fine">Select all correct players. Tap again to undo.</p><div class="judge-list">${players.map(i=>`<button data-a="correctPhrase" data-i="${i}" aria-pressed="${selected.includes(i)}">${pic(i)}<b>${E(name(i))}</b>${selected.includes(i)?ic('check'):''}</button>`).join('')}</div></section>`,btn('advancePhrase',card===4?'Show the results':'Next phrase','gold',sending?'disabled':'')];
+    return [h+`<section class="card"><h2>Who got it right?</h2><p class="fine">Select all correct players. Tap again to undo.</p><div class="judge-list">${players.map(i=>`<button data-a="correctPhrase" data-i="${i}" aria-pressed="${selected.includes(i)}">${pic(i)}<b>${E(name(i))}</b>${selected.includes(i)?ic('check'):''}</button>`).join('')}</div></section>${card<marks.length-1?link('endPhrases','End here and show the results'):''}`,btn('advancePhrase',card===marks.length-1?'Show the results':'Next phrase','gold',sending?'disabled':'')];
   }
   const {turn,cards,count}=l,b=beatNow(),p=players[turn];
   const h=stageBox(`<p class="lab">Turn ${turn+1} of ${players.length}</p><div class="beat-player">${pic(p)}<b>${E(name(p))}</b></div><h2>${b<0?'Get ready, '+(-b):b===8?'Turn complete':`Beat ${b+1} of 8`}</h2><div class="beat-grid">${cards.map((id,i)=>`<div class="${i===b?'lit':i<b?'past':''}"><span class="knit ${beatWords[id][0]}"></span>${beatWords[id][1]}</div>`).join('')}</div>`);
@@ -618,7 +622,7 @@ function hostSettings(){
       ${setting('games','games','Lineup & timers','Change order, add games or set time limits')}
       ${setting('questions','pencil','Quiz questions','Edit questions and answers')}
       ${setting('phrases','star','Fortune Wheel','Edit the phrases and hints')}
-      ${step()==='translate'?'<p>Finish the current round to edit translations.</p>':`<button class="setup-row" data-a="editPhrases"><span class="setup-icon">${ic('pencil')}</span><span><b>Vietnamese phrases</b><small>Edit the five translations</small></span>${ic('right')}</button>`}
+      ${step()==='translate'?'<p>Finish the current round to edit translations.</p>':`<button class="setup-row" data-a="editPhrases"><span class="setup-icon">${ic('pencil')}</span><span><b>Vietnamese phrases</b><small>Add, edit or delete phrases</small></span>${ic('right')}</button>`}
     </section>
     <section class="panel session"><h2>Session</h2><button data-a="sheet" data-s="reset">Start over</button><button data-a="signout">Sign out as host</button></section></div>${mochi()}`;
 }
@@ -1059,8 +1063,8 @@ const ACT = {
   fn(d) { form.n = Math.max(0, Math.min(999, (+form.n || 0) + +d.d)); draw(); }, fc(d) { form.c = Math.max(0, Math.min(100, (+form.c || 0) + +d.d)); draw(); }, fd(d) { form.d = Math.max(0, Math.min(100,(form.d || 0) + +d.d)); draw(); },
   ft(d) { const i = +d.i, n = +d.n; form.t = [0, 1, 2].map(j => form.t?.[j] ?? null); if (form.t.slice(0,i).includes(5)) return; if (form.t[i] === n) form.t[i] = null; else { form.t[i] = n; if (n === 5) for (let j = i + 1; j < 3; j++) form.t[j] = 5; else for(let j=i+1;j<3;j++) if(form.t[j]===5) form.t[j]=null; } draw(); },
   fout() { form = { out: 1, d: form.d }; draw(); }, freset() { form = {}; draw(); },
-  editPhrases(){return phraseAction(pairs=>{sheet={s:'translations',pairs:clone(pairs),parent:mainTab()?sheet:null};});},
-  firstPhrase(){return phraseAction(pairs=>live({step:'translate',card:0,phrase:pairs[0].vi,answer:null,marks:[[],[],[],[],[]]}));},
+  editPhrases(){return phraseAction(pairs=>{sheet={s:'translations',pairs:withKeys(pairs),parent:mainTab()?sheet:null};});},
+  firstPhrase(){return phraseAction(pairs=>live({step:'translate',card:0,phrase:pairs[0].vi,answer:null,marks:pairs.map(()=>[])}));},
   revealPhrase(){return phraseAction(pairs=>live({answer:pairs[S.live.card].en}));},
   correctPhrase(d){
     const {card,marks}=S.live,id=+d.i;
@@ -1068,8 +1072,20 @@ const ACT = {
   },
   advancePhrase(){
     const {card,marks}=S.live;
-    if(card<4)return phraseAction(pairs=>live({card:card+1,phrase:pairs[card+1].vi,answer:null}));
-    showOlympic(Object.fromEntries(who(cur()).map(i=>['p'+i,{n:marks.filter(a=>a.includes(i)).length}])));
+    if(card<marks.length-1)return phraseAction(pairs=>pairs[card+1]?live({card:card+1,phrase:pairs[card+1].vi,answer:null}):ACT.endPhrases());
+    ACT.endPhrases();
+  },
+  endPhrases(){
+    const {card,marks}=S.live;if(step()!=='translate')return;
+    showOlympic(Object.fromEntries(who(cur()).map(i=>['p'+i,{n:marks.filter(a=>a.includes(i)).length,of:card+1}])));
+  },
+  addPhrase(){
+    sheet.pairs.push(...withKeys([{vi:'',en:''}]));sheet.err='';draw();
+    const box=document.querySelector(`[data-pair="${sheet.pairs.length-1}"]`);box?.focus();box?.closest('.pair').scrollIntoView({block:'center'});
+  },
+  dropPhrase(d){
+    const list=sheet.pairs,i=+d.i,[gone]=list.splice(i,1);sheet.err='';draw();
+    if(gone.vi||gone.en)toast('Phrase deleted',()=>{if(sheet?.pairs===list)list.splice(i,0,gone);});
   },
   tempo(d){live({interval:+d.i});draw();},
   firstBeat(){playBeat(0,{});},
@@ -1084,8 +1100,8 @@ const ACT = {
   startRace(){if(teamsOk(cur())){live({step:'race',goAt:srv()+READY});draw();}},
   raceWin(d){if(step()==='race'&&!raceNow())showOlympic({t0:{place:+d.i===0?1:2},t1:{place:+d.i===1?1:2}});},
   adjustSpoken(d){
-    const g=cur(),n=val(g,d.r).n + Number(d.d);
-    if(step()==='review'&&score(g,{n})!==null){change(g,o=>{o.v[d.r]={n};});draw();}
+    const g=cur(),v=val(g,d.r),n=v.n + Number(d.d);
+    if(step()==='review'&&score(g,{n})!==null&&(g!=='vietnamese'||n<=(v.of||5))){change(g,o=>{o.v[d.r]={...v,n};});draw();}
   },
 
   cupDraw() {
@@ -1208,7 +1224,10 @@ document.addEventListener('submit', async e => {
   e.preventDefault(); const id = e.target.id, blur = () => document.activeElement?.blur?.();
   if(id==='translateform'){
     const editor=sheet;
-    return guard(async()=>{await net.translations(editor.pairs);if(sheet===editor){sheet=editor.parent||null;toast('Vietnamese phrases saved');}});
+    const list=editor.pairs.map(p=>({vi:p.vi.trim(),en:p.en.trim()})).filter(p=>p.vi||p.en), half=list.find(p=>!p.vi||!p.en);
+    editor.err=!list.length?'Add at least one phrase.':half?`Add the ${half.vi?'English':'Vietnamese'} for “${half.vi||half.en}”.`:'';
+    if(editor.err)return draw();
+    return guard(async()=>{await net.translations(list);if(sheet===editor){sheet=editor.parent||null;toast('Vietnamese phrases saved');}});
   }
   if (id === 'titleform') {
     const title = tidyTitle($('tvtitle').value), night = net.e, editor = sheet;
@@ -1255,7 +1274,7 @@ net.onchange = () => { if (open) draw(); else if (net.error) $('app').innerHTML 
 net.onlogout = () => draw(); net.onplays = () => { if (open) { if (net.me!==null && net.me!==undefined && net.me!==me) keepMe(net.me); takePlays(); draw(); } };
 db = await window.claude.use('db');
 db.collection('night').onSnapshot(q => {
-  if (net.e !== evn) switchNight(); document.title = tonight().n;
+  if (net.e !== evn) switchNight();
   const n = {}; q.docs.forEach(d => { if (!dirty.has(d.id) && !busy.has(d.id)) n[d.id] = d.data(); }); for (const id of [...dirty, ...busy]) if (S[id]) n[id] = S[id];
   S = n; sync(); if(net.me!==null&&net.me!==undefined&&net.me!==me)keepMe(net.me); const f = res(cur()).r + ':' + cur() + ':' + (res(cur()).back?.[rowsSafe()]||0); if (f !== formOf) { formOf = f; if (!sheet) form = {}; quit = false; }
   if (!open) { open = true; const h = location.hash.slice(1); role = ['join', 'host', 'tv'].includes(h) ? h : net.host ? 'host' : joined() ? 'join' : ''; }

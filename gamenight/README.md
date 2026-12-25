@@ -1,4 +1,4 @@
-# Christmas Game Night
+# Mochi Party
 
 ## Put it online (no terminal)
 
@@ -33,7 +33,7 @@ The host tabs stay visible throughout the night. Use **Tonight** to edit the TV 
 
 ## Christmas Olympics
 
-Open **Games → Library → Olympics** to choose games individually or add the collection. Adding the collection keeps the existing order and skips duplicates. It includes Test Your Vietnamese, Say the Word on Beat!, Fortune Wheel, Brr! I’m Shivering!, Ice Fishing, Candy Cane/Cup Relay, Snow Plow and Do You Want to Build a Snowman? Edit the five prompts in **Settings → Vietnamese phrases** before the round.
+Open **Games → Library → Olympics** to choose games individually or add the collection. Adding the collection keeps the existing order and skips duplicates. It includes Test Your Vietnamese, Say the Word on Beat!, Fortune Wheel, Brr! I’m Shivering!, Ice Fishing, Candy Cane/Cup Relay, Snow Plow and Do You Want to Build a Snowman? Add, edit or delete the Vietnamese phrases (up to 50) in **Settings → Vietnamese phrases** before the round.
 
 ## Fortune Wheel
 
