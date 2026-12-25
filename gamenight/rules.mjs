@@ -6,7 +6,7 @@ export const MATCH_CHOICES = [0, 1, 2, 3, 5]; // a unique five-item permutation 
 export const RACES = new Set(['icefish','relay']);
 export const DUELS = new Set(['crush','plow']);
 export const MAX_PHRASES = 50; // Vietnamese phrases in one game
-export const HOST_SCORED = new Set([...RACES,...DUELS,'vietnamese','onbeat','quiz']);
+export const HOST_SCORED = new Set([...RACES,...DUELS,'vietnamese','onbeat','quiz','mitten']);
 export const DUO = new Set([...RACES,'toss', 'candy', 'pants', 'hum']);
 export const COUNT_GAMES = new Set(['shiver','snowman','snowblower', 'candles', 'scoop', 'spoon', 'straw', 'fish', 'bells', 'wrap', 'mitten', 'toss', 'pants', 'hum']);
 export const TIME_GAMES = new Set(['fry', 'stack', 'runway', 'balloon', 'candy', 'cookie', 'shake']);
@@ -89,7 +89,7 @@ export function rankRows(game, rows) {
   const r = rows.map(row => ({...row, x: scoreValue(game, row.v)}));
   if (!r.length || r.some(row => row.x === null)) return null;
   for (const row of r) {
-    const eligible = !row.v.give && !(row.v.out && !CUP_GAMES.has(game)) && !(['wheel','quiz','vietnamese','onbeat'].includes(game) && !row.v.n);
+    const eligible = !row.v.give && !(row.v.out && !CUP_GAMES.has(game)) && !(['wheel','quiz','vietnamese','onbeat','mitten'].includes(game) && !row.v.n);
     row.pl = eligible ? 1 + r.filter(other => other.x > row.x).length : null;
     row.pts = row.v.give ? 0 : !eligible ? 1 : [5,3,2][row.pl-1] ?? 1;
   }

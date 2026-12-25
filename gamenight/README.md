@@ -46,6 +46,10 @@ Phones never receive the hidden phrase. The starter phrases are in api/state.mjs
 Add it from **Games → Library**. Write your own questions in **Settings → Quiz questions**: a question, the right answer and one to three wrong ones.
 Your newest questions are asked first. Phones never receive the right answer until the question closes.
 
+## Mitten Unwrap
+
+One present, oven mitts and two real dice. While one person unwraps, the next one rolls until they get a pair, then takes over. Tap **The present is open** and pick who opened it: they win.
+
 ## More than one game night
 
 **Settings → Game nights** has a list of dates. Tap **Add a game night**, give it a name and pick a date, then tap **Open** when you want to play it. The trash button deletes one, with its players and scores. If you delete the one that is open, every screen moves to your next game night.

@@ -1,8 +1,8 @@
 // Mochi Party. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig } from './rules.mjs?v=20261225-61';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-61';
-import { paintPortraits } from './portraits.mjs?v=20261225-61';
+import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig } from './rules.mjs?v=20261225-62';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-62';
+import { paintPortraits } from './portraits.mjs?v=20261225-62';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -53,7 +53,7 @@ const LIB = [
   { id: 'pants', c: 'trend', n: 'Giant Pants Catch', k: COUNT, duo: 1, u: 'balls', t: 30, how: 'One partner wears giant pants and holds the waist wide open. The other throws balls in.', need: '1 huge pair of pants per team, soft balls' },
   { id: 'bells', c: 'trend', n: 'Jingle Bell Toss', k: COUNT, u: 'bells', t: 30, how: 'Stand behind the line and toss jingle bells into the cups.', need: 'Jingle bells, cups, tape for the line' },
   { id: 'wrap', c: 'trend', n: 'Plastic Wrap Ball', k: COUNT, solo: 1, u: 'prizes', t: 20, win: 'Most prizes wins', how: 'One at a time. Unwrap the ball as fast as you can and keep what falls out. When time runs out, pass it on.', need: 'Candy and small prizes rolled up in plastic wrap' },
-  { id: 'mitten', c: 'quick', n: 'Mitten Unwrap', k: COUNT, u: 'chocolates', t: 45, how: 'Put on oven mitts. Unwrap as many chocolates as you can.', need: 'Oven mitts, wrapped chocolates' },
+  { id: 'mitten', c: 'quick', n: 'Mitten Unwrap', k: COUNT, one: 1, u: 'presents', format: 'Dice', win: 'Whoever opens the present wins', how: 'Put on oven mitts and unwrap the present. The next person rolls two dice. When they roll a pair, it’s their turn: pass them the mitts and the present.', need: 'A wrapped present, oven mitts and two dice' },
   { id: 'cookie', c: 'race', n: 'Cookie Face', k: TIME, t: 45, how: 'Start with a cookie on your forehead. Get it into your mouth without using your hands.', need: '1 cookie each, plus spares' },
   { id: 'shake', c: 'race', n: 'Jingle Shake', k: TIME, t: 45, how: 'Tie on a tissue box full of jingle bells. Shake every bell out. No hands.', need: 'Tissue boxes on ribbon, 8 jingle bells each' },
   { id: 'hum', c: 'brain', n: 'Hum That Carol', k: COUNT, duo: 1, u: 'songs', t: 45, how: 'One partner hums Christmas songs. The other guesses the names. Skip any you get stuck on.', need: 'A list of songs to hum' },
@@ -115,6 +115,7 @@ const one = (n, u) => (n === 1 ? u.replace(/(ch)?es$/, (m, c) => (c ? 'ch' : 'e'
 function words(g, v) {
   const t = G[g].k, x = score(g, v); if (x === null) return '';
   if (v.give) return 'Gave up';
+  if (G[g].one) return x ? 'Opened the present' : 'Played along'; // one present, one winner
   if (t === DISTANCE) return x ? -x + (x === -1 ? ' inch away' : ' inches away') : 'Inside, 0 inches';
   if(t==='race')return v.place===1?'Winners':'Runners-up';
   if(t==='translate'||t==='beat')return v.n+(t==='translate'?` / ${v.of||5} correct`:' / 8 on beat');
@@ -142,7 +143,7 @@ const ord = n => n + (n > 3 && n < 21 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] 
 const winText = g => { const x = G[g]; return x.win || (x.k === COUNT ? `Most ${x.u} in ${lenOf(g)} seconds wins` : x.k === MATCH ? 'Most right over 3 tries wins' : x.drops ? 'Fastest wins. Each drop adds 5 seconds.' : x.duo ? 'Fastest team wins' : 'Fastest wins'); };
 const roundDetails = g => {
   const x = G[g];
-  const mode = x.k==='beat'?'Taking turns':x.k==='race'?'Two teams':x.k === DUEL ? 'Head to head' : teamed(g) ? 'Team game' : g === 'candles' || x.solo ? 'Taking turns' : g === 'fry' ? 'Everyone at once' : 'Individual';
+  const mode = x.k==='beat'?'Taking turns':x.k==='race'?'Two teams':x.k === DUEL ? 'Head to head' : teamed(g) ? 'Team game' : g === 'candles' || x.solo || x.one ? 'Taking turns' : g === 'fry' ? 'Everyone at once' : 'Individual';
   const limit = x.format || (x.t ? lenOf(g) + ' sec' + (x.k === WHEEL ? ' a turn' : x.k === QUIZ ? ' a question' : '') : x.k === DUEL ? '2 at a time' : g === 'candles' ? '1 shout' : '3 tries');
   return `<div class="round-details"><span>${mode}</span><span>${limit}</span></div>`;
 };
@@ -450,7 +451,7 @@ function stageMe(s, l) {
   if (s === 'duel' || s === 'duelReady') return cupView();
   const mine = teamsOk(g) ? rows(g).find(r => r.p.includes(me)) : null, mates = mine?.p.filter(i => i !== me) || [];
   if(s==='intro'&&(x.k==='race'||teamed(g)&&g==='wheel'))return `${art(g)}<section class="card"><h1>${x.n}</h1><p>${x.how}</p><p class="win">${winText(g)}</p><h2>${mine?`You’re on ${teamName(+mine.k[1])}`:'Drawing teams…'}</h2>${mine?teamBoard(g):''}</section>`;
-  if (s === 'intro') return `${art(g)}<div class="card"><p class="lab">${progress()}</p><h1>${x.n}</h1><p>${x.how}</p><p class="win">${winText(g)}</p>${roundDetails(g)}${x.duo ? `<p class="mate">${mates.length ? `${mates.map(i => pic(i)).join('')}<b>You’re with ${E(listed(mates.map(name)))}</b>` : 'The host is drawing teams.'}</p>` : ''}</div><p class="after">Get ready. The host will start ${x.t ? 'the timer' : 'soon'}.</p>`;
+  if (s === 'intro') return `${art(g)}<div class="card"><p class="lab">${progress()}</p><h1>${x.n}</h1><p>${x.how}</p><p class="win">${winText(g)}</p>${roundDetails(g)}${x.duo ? `<p class="mate">${mates.length ? `${mates.map(i => pic(i)).join('')}<b>You’re with ${E(listed(mates.map(name)))}</b>` : 'The host is drawing teams.'}</p>` : ''}</div><p class="after">${x.one ? 'Play with the real dice. The host will pick the winner.' : `Get ready. The host will start ${x.t ? 'the timer' : 'soon'}.`}</p>`;
   if (!mine) return `<div class="card"><h1>${x.n}</h1><p>The host is drawing new teams.</p></div>`;
   const v = mineNow(g, mine.k), team = mates.length ? 'your team' : 'you';
   const active = activeSolo(g);
@@ -477,7 +478,7 @@ function stageMe(s, l) {
 function phases(g, s) {
   const x = G[g];
   if (!x || !['intro', 'ready', 'play', 'score', 'results'].includes(s) || [WHEEL, QUIZ, DUEL, 'race', 'translate', 'beat'].includes(x.k)) return '';
-  const list = ['Rules', ...(x.t ? ['Timer'] : []), 'Scores', 'Results'], at = s === 'intro' ? 0 : s === 'ready' || s === 'play' ? 1 : s === 'score' ? list.indexOf('Scores') : list.length - 1;
+  const list = ['Rules', ...(x.t ? ['Timer'] : []), ...(x.one ? [] : ['Scores']), 'Results'], at = s === 'intro' ? 0 : s === 'ready' || s === 'play' ? 1 : s === 'score' ? list.indexOf('Scores') : list.length - 1;
   return `<ol class="phases" data-k="phases">${list.map((n, i) => `<li class="${i < at ? 'done' : ''}" ${i === at ? 'aria-current="step"' : ''}>${i < at ? ic('check') : ''}<span>${n}</span></li>`).join('')}</ol>`;
 }
 function hostUI() {
@@ -661,7 +662,7 @@ function stageHost(s) {
   if (s === 'lobby') { const n = nextGame(); return [hostSetup(n), nextBar(n)]; }
   if (s === 'final') { const { L, tie } = totals();
     return [(tie ? `<div class="card"><h1>It’s a tie for ${tie[0].pl === 1 ? '1st' : '2nd'}</h1><p>Play one last quick round of Straw Suck Up. Then tap who won it.</p>${tie.map(l => btn('tb', `${pic(l.i)}${E(name(l.i))}`, 'soft wide', `data-i="${l.i}"`)).join('')}</div>` : `<div class="card pass"><p class="lab">Grand prize</p><div class="big">${pic(L[0].i)}</div><h1>${E(name(L[0].i))}</h1><div class="tear"></div><p class="lab">Runner-up gift</p>${L[1]?`<p class="mate">${pic(L[1].i)}<b>${E(name(L[1].i))}</b></p>`:' <p>No runner-up</p>'}</div>`) + lead() + (S.tiebreak?.order?.length ? link('untb', 'Undo the tie-break') : '') + btn('sheet', 'Add another game', 'soft', 'data-s="games"') + btn('sheet', 'Play again with the same people', 'soft', 'data-s="reset"') + link('sheet', 'Start a new game night', 'data-s="night"'), '']; }
-  if (s === 'results') { const R = ranked(g), n = nextGame(); return [`<div class="card"><div class="res-head"><div><p class="lab">Results</p><h1>${x.n}</h1></div>${btn('fix', `${ic('pencil')} ${x.k===DUEL||x.k==='race'?'Change winner':'Fix a score'}`, 'soft sm')}</div>${x.k==='race'?teamBoard(g,+R[0].k[1]):rankList(g,R)}</div>`, btn('next', n ? `Next: ${n.n}` : 'See who won', 'gold')]; }
+  if (s === 'results') { const R = ranked(g), n = nextGame(); return [`<div class="card"><div class="res-head"><div><p class="lab">Results</p><h1>${x.n}</h1></div>${btn('fix', `${ic('pencil')} ${x.k===DUEL||x.k==='race'||x.one?'Change winner':'Fix a score'}`, 'soft sm')}</div>${x.k==='race'?teamBoard(g,+R[0].k[1]):rankList(g,R)}</div>`, btn('next', n ? `Next: ${n.n}` : 'See who won', 'gold')]; }
   if(special(s))return olympicStage(s,true);
   if (s === 'wheel') return wheelHost();
   if (s === 'quiz') return quizHost();
@@ -674,6 +675,7 @@ function stageHost(s) {
     x.k==='translate'?btn('firstPhrase','Show first phrase','gold',sending?'disabled':''):
     x.k==='beat'?btn('firstBeat','Start first turn','gold'):
     x.k === DUEL ? btn('cupDraw', who(g).length >= 2 ? 'Draw the first pair' : 'Waiting for 2 players', 'gold', who(g).length >= 2 ? '' : 'disabled') :
+    x.one ? btn('sheet', 'The present is open', 'gold', 'data-s="opened"') :
     x.k === WHEEL ? btn('wnext', 'Start the wheel', 'gold') : x.k === QUIZ ? btn('qnext', 'Start the quiz', 'gold') : x.t ? btn('start', 'Start the timer', 'gold', ok ? '' : 'disabled') : btn('enter', g==='candles' ? 'Start taking turns' : 'Everyone’s done. Enter scores', 'gold', ok ? '' : 'disabled')]; }
   if (s === 'ready' || s === 'play') {
     const R = rows(g), stop = x.k === TIME && s === 'play' ? `<section class="card"><h2>Tap when they finish</h2><p class="fine">Players can also tap “I’m done” on their own phone.</p>${R.map(r => { const v = val(g, r.k); return `<div class="line" data-k="${r.k}">${faces(r)}<span>${E(label(r))}</span>${score(g, v) === null ? `<button ${clk().on?'':'disabled'} class="btn red sm" data-a="lap" data-k2="${r.k}">Stop</button>` : `<em>${E(words(g, v))}</em>`}</div>`; }).join('')}</section>` : '';
@@ -706,6 +708,7 @@ function sheetUI() {
   if (!sheet) return ''; const s = sheet.s; let h = '';
   if (s === 'settings') h=hostSettings();
   if (s === 'translations') h=phraseEditor();
+  if (s === 'opened') h = `<h1>Who opened it?</h1><p class="fine">They win this game.</p>${who(cur()).map(i => btn('winner', `${pic(i)}${E(name(i))}`, 'soft wide', `data-i="${i}"`)).join('')}`;
   if (s === 'title') h = titleEditor();
   if (s === 'design') h = designUI();
   if (s === 'invite') h = `<h1>Scan to join</h1><div class="qr join-large">${qr()}</div><p class="url">${E(url())}</p><p class="fine">Scan with your phone’s camera and enter your name.</p>`;
@@ -1227,6 +1230,7 @@ const ACT = {
   fix() { const g = cur(); if(S.tiebreak?.order?.length)put('tiebreak',{order:[]}); change(g, o => { delete o.done; }); if (G[g].k === DUEL) live({ step:'duel', goAt:0, winners:S.live.winners.slice(0,-1) });
     else if(G[g].k==='race')live({step:'race',goAt:0});
     else if(['translate','beat'].includes(G[g].k))live({step:'review'});
+    else if(G[g].one){live({step:'intro'});sheet={s:'opened'};}
     else live({ step: g==='quiz'?'play':'score', clk: null });
     draw();
   },
@@ -1255,6 +1259,7 @@ const ACT = {
     if (S.live?.step === 'final') live({step:null,g:null});
     draw(); toast('Added to tonight’s games', () => { put('setup', old); if (oldLive.step === 'final') put('live',oldLive); if(oldTie.order?.length) put('tiebreak',oldTie); });
   },
+  winner(d) { const g = cur(), i = +d.i; if (!G[g]?.one || !who(g).includes(i)) return; change(g, o => { o.v = Object.fromEntries(rows(g).map(r => [r.k, { n: r.p.includes(i) ? 1 : 0 }])); o.done = true; o.who = [...who(g)]; }); sheet = null; live({ step: 'results', clk: null }); draw(); },
   cat(d) { cat = d.c; sheet.detail = null; draw(); }, gon(d) { sheet.added = d.g; setOn([...new Set([...GAMES.map(g=>g.id),d.g])]); if(S.tiebreak?.order?.length)put('tiebreak',{order:[]}); if (S.live?.step === 'final') live({ step: null, g: null }); draw(); document.querySelector(`.lineup li[data-g="${d.g}"]`)?.scrollIntoView({ block: 'nearest' }); toast(`${G[d.g].n} added`); },
   goff(d) { if (d.g === activeGame() || points(d.g) || GAMES.filter(g=>!points(g.id)).length <= 1) return; const b = clone(S.setup); setOn(GAMES.map(g => g.id).filter(x => x !== d.g)); draw(); toast(`${G[d.g].n} taken out`, () => put('setup', b)); },
   gnext(d) { const o = GAMES.map(g => g.id).filter(x => x !== d.g), busy = cur() && !points(cur()) && S.live?.step && S.live.step !== 'intro' ? cur() : null, at = busy ? o.indexOf(busy) + 1 : o.findIndex(id => !points(id)); o.splice(at < 0 ? o.length : at, 0, d.g); setOn(o); if (S.live?.step === 'intro') startGame(d.g); draw(); toast(`${G[d.g].n} is next`); },

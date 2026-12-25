@@ -23,6 +23,15 @@ test('Every library game has motion and reduced-motion artwork',async()=>{
     assert.equal((await readFile('art/'+g+'.jpg')).readUInt16BE(0),0xffd8);
   }
 });
+test('Mitten Unwrap is judged by the host: the opener wins and phones send nothing',async()=>{
+  await host({reset:'all'});
+  assert.equal((await player(0,{join:{name:'Dice0'}})).data.i,0);
+  await host({id:'mitten',data:{r:'m1',v:{},who:[0]}});
+  await host({id:'live',data:{g:'mitten',step:'intro'}});
+  assert.equal((await player(0,{play:{g:'mitten',r:'m1',v:{n:9}}})).code,400);
+  const rank=rankRows('mitten',[0,1,2].map(i=>({k:'p'+i,p:[i],v:{n:i===1?1:0}})));
+  assert.deepEqual(rank.map(r=>[r.k,r.pts]),[['p1',5],['p0',1],['p2',1]]);
+});
 test('Translations are host-only and persist with the TV title after a reset',async()=>{
   const pairs=(await host({translations:true})).data.translations;
   assert.equal(pairs.length,5);
