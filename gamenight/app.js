@@ -415,10 +415,13 @@ function hearts() {
   const all = maxMisses(), left = Math.max(0, all - (S.live.missed?.length || 0));
   return all ? `<span class="lives" role="img" aria-label="${left} of ${all} misses left">${Array.from({ length: all }, (_, k) => `<i class="${k < left ? '' : 'gone'}">♥\uFE0E</i>`).join('')}</span>` : '';
 }
-function videoTurn(turn, counts) { live({ step: 'video', turn, counts, goAt: 0, missed: [], stop: null, count: null }); draw(); }
+// turns go by player, not by place in the list, so someone leaving or joining never skips anyone
+const videoLeft = counts => who(cur()).filter(i => !counts?.['p' + i]);
+const videoNth = () => `Turn ${who(cur()).length - videoLeft(S.live.counts).length + 1} of ${who(cur()).length}`;
+function videoTurn(p, counts) { live({ step: 'video', p, counts, goAt: 0, missed: [], stop: null, count: null }); draw(); }
 function videoDone(n) {
-  const order = who(cur()), turn = S.live.turn, counts = { ...S.live.counts, ['p' + order[turn]]: { n, of: VIDEO_ROUNDS.length } };
-  if (turn + 1 === order.length) showOlympic(counts); else videoTurn(turn + 1, counts);
+  const counts = { ...S.live.counts, ['p' + S.live.p]: { n, of: VIDEO_ROUNDS.length } }, left = videoLeft(counts);
+  if (left.length) videoTurn(left[0], counts); else showOlympic(counts);
 }
 
 // the video element lives on through redraws; the file is kept in this browser so it is only added once
@@ -465,23 +468,23 @@ document.addEventListener('click', () => { if (role === 'tv' && movie.src && mov
 const videoReady = () => (movie.src ? `<p class="vready">${ic('check')} Video ready on this screen</p>` : btn('pickvideo', 'Add the video on this screen', 'gold vadd'));
 
 function videoTv() {
-  const players = who(cur()), turn = S.live.turn, p = players[turn], phase = videoPhase(), on = phase === 'count' || phase === 'play';
+  const p = S.live.p, phase = videoPhase(), on = phase === 'count' || phase === 'play';
   const film = `<div class="vwrap ${on && movie.src ? '' : 'off'}" data-k="vwrap"><div class="vbox" data-k="vbox" data-own="1"></div></div>`;
-  if (!on || !movie.src) return `${film}<div class="vcard" data-k="vcard"><p class="lab">${phase === 'over' ? G[cur()].n : `Turn ${turn + 1} of ${players.length}`}</p>${pic(p, 'huge')}<h1>${phase === 'over' ? `${videoPoints()} of ${VIDEO_ROUNDS.length}` : `${E(name(p))}, you’re up`}</h1><p>${phase === 'over' ? `Rounds ${E(name(p))} said on the beat` : 'Say each name as its photo lights up.'}</p>${phase === 'over' ? videoDots(videoEnd()) : videoReady()}</div>`;
+  if (!on || !movie.src) return `${film}<div class="vcard" data-k="vcard"><p class="lab">${phase === 'over' ? G[cur()].n : videoNth()}</p>${pic(p, 'huge')}<h1>${phase === 'over' ? `${videoPoints()} of ${VIDEO_ROUNDS.length}` : `${E(name(p))}, you’re up`}</h1><p>${phase === 'over' ? `Rounds ${E(name(p))} said on the beat` : 'Say each name as its photo lights up.'}</p>${phase === 'over' ? videoDots(videoEnd()) : videoReady()}</div>`;
   return `${film}${phase === 'count' ? `<b class="vcount" data-k="vcount">${Math.min(3, Math.ceil(-videoAt()))}</b>` : ''}${movieStuck ? btn('moviego', 'Tap to start the video', 'gold vstuck') : ''}<div class="vbar" data-k="vbar">${pic(p)}<b>${E(name(p))}</b>${hearts()}${videoDots(videoAt())}<strong>${videoPoints()}</strong></div>`;
 }
 function videoHost() {
-  const players = who(cur()), turn = S.live.turn, p = players[turn], phase = videoPhase(), missed = S.live.missed || [];
-  const card = body => `<section class="card pass olympic-card"><p class="lab">Turn ${turn + 1} of ${players.length}</p><div class="beat-player">${pic(p)}<b>${E(name(p))}</b></div>${body}</section>`;
+  const p = S.live.p, phase = videoPhase(), missed = S.live.missed || [], next = videoLeft(S.live.counts).find(i => i !== p);
+  const card = body => `<section class="card pass olympic-card"><p class="lab">${videoNth()}</p><div class="beat-player">${pic(p)}<b>${E(name(p))}</b></div>${body}</section>`;
   if (phase === 'wait') return [`${card('<h2>Ready when they are</h2><p class="fine">Check the TV shows their name. It needs your video added once, on that screen.</p>')}<div class="quiet-links">${link('vskip', 'Skip their turn')}</div>`, btn('vplay', 'Play the video', 'gold')];
   if (phase === 'over') return [`${card(`<p class="lab">Rounds said on the beat</p>${stepper('vadjust', videoPoints(), ` / ${VIDEO_ROUNDS.length}`)}${videoDots(videoEnd())}<p class="fine">Judged one wrong? Change the number.</p>`)}<div class="quiet-links">${link('vretry', 'Replay this turn')}</div>`,
-    btn('vnext', turn + 1 === players.length ? 'Show the results' : `Next: ${E(name(players[turn + 1]))}`, 'gold')];
+    btn('vnext', next === undefined ? 'Show the results' : `Next: ${E(name(next))}`, 'gold')];
   const t = videoAt(), r = videoRound(t), marked = missed.includes(r);
   return [`${card(`<h2 aria-live="polite">${phase === 'count' ? `Starting in ${Math.min(3, Math.ceil(-t))}` : r < 0 ? 'Get ready' : `Level ${Math.floor(r / 5) + 1}, round ${r % 5 + 1}`}</h2>${videoDots(t)}<p class="vtally"><b>${videoPoints()}</b> on the beat ${hearts()}</p>`)}<div class="quiet-links">${missed.length ? link('vunmiss', 'Undo the last miss') : ''}${phase === 'count' ? link('vretry', 'Cancel') : link('vstop', 'End their turn now')}</div>`,
     btn('vmiss', marked ? 'Marked as missed' : 'Missed this round', 'red vmiss', phase === 'play' && r >= 0 && !marked ? '' : 'disabled')];
 }
 function videoMe() {
-  const p = who(cur())[S.live.turn], over = videoPhase() === 'over', mine = p === me;
+  const p = S.live.p, over = videoPhase() === 'over', mine = p === me;
   return `<div class="card pass"><div class="big">${pic(p)}</div><p class="lab">${G[cur()].n}</p><h1>${over ? `${mine ? 'You' : E(name(p))} got ${videoPoints()} of ${VIDEO_ROUNDS.length}` : mine ? 'Your turn!' : `${E(name(p))} is playing`}</h1><p>${mine && !over ? 'Watch the TV and say each name as its photo lights up.' : 'Watch the TV.'}</p></div>`;
 }
 function olympicStage(s,host=false){
@@ -1321,7 +1324,7 @@ const ACT = {
     if(gone.vi||gone.en)toast('Phrase deleted',()=>{if(sheet?.pairs===list)list.splice(i,0,gone);});
   },
   tempo(d){live({interval:+d.i});draw();},
-  firstBeat(){if(videoMode())videoTurn(0,{});else playBeat(0,{});},
+  firstBeat(){if(videoMode())videoTurn(who(cur())[0],{});else playBeat(0,{});},
   vmode(d){put('setup',{...S.setup,beatvideo:d.i==='1'});draw();},
   vlives(d){put('setup',{...S.setup,lives:+d.i});draw();},
   pickvideo(){movie.load();picker.click();},
@@ -1336,7 +1339,7 @@ const ACT = {
   },
   vunmiss(){if(step()==='video'&&videoPhase()==='play'){live({missed:(S.live.missed||[]).slice(0,-1)});draw();}},
   vstop(){if(step()==='video'&&videoPhase()==='play'){live({stop:videoAt()});draw();}},
-  vretry(){if(step()==='video')videoTurn(S.live.turn,S.live.counts);},
+  vretry(){if(step()==='video')videoTurn(S.live.p,S.live.counts);},
   vadjust(d){if(step()==='video'&&videoPhase()==='over'){live({count:Math.max(0,Math.min(VIDEO_ROUNDS.length,videoPoints()+ +d.d))});draw();}},
   vnext(){if(step()==='video'&&videoPhase()==='over')videoDone(videoPoints());},
   vskip(){if(step()==='video'&&videoPhase()==='wait')videoDone(0);},
