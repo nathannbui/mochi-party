@@ -29,7 +29,7 @@ const ROOT = 'gamenight3', EVENTS = ROOT + ':events'; // EVENTS holds the list o
 const FIRST = 'main', keyOf = id => (id === FIRST ? ROOT : `${ROOT}:e:${id}`);
 const night = new AsyncLocalStorage(), key = () => night.getStore(); // the game night this request is about
 import {MAX_PLAYERS, DUO, GAMES, HOST_SCORED, validateScore, canSubmit, normalizePhrase as plain} from '../rules.mjs';
-import {AVATAR_COUNT, normalizeLook, portraitKey} from '../avatars.mjs';
+import {AVATAR_COUNT, collectionOf, normalizeLook, portraitBase, portraitKey} from '../avatars.mjs';
 const IDS = new Set(['players','tiebreak','live','setup','marquee',...GAMES]);
 const SLOTS = 60;
 const MAX_WRONG = 30; // wrong PINs per home network every 5 minutes (guests on your wifi share this)
@@ -70,7 +70,7 @@ function rowOf(g,game,i){
 }
 
 // ---- Fortune Wheel. The phrase stays here: phones only ever get the letters found so far.
-const SEGS = [500, 900, 700, 'bankrupt', 650, 300, 800, 'lose', 550, 350, 1000, 450, 600, 750, 'bankrupt', 400, 850, 250, 700, 950]; // same list as app.js
+const SEGS = [500, 900, 700, 'bankrupt', 650, 300, 800, 'lose', 550, 350, 1000, 450, 600, 750, 'bankrupt', 400, 850, 250, 700, 950]; // same list as dev/wheel.py; render the wheel again after a change
 const SPIN_MS = 5200, VOWEL = 250, BONUS = 500;
 const PHRASES = [
   { t: 'What’s the plan?', h: 'Question' },
@@ -83,6 +83,8 @@ const isVowel = l => 'AEIOU'.includes(l);
 const base = c => c.replace(/[đĐ]/g, 'D').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 const isLetter = c => /^[A-Z]$/.test(base(c));
 // accents, spaces, punctuation and repeated letters don't matter when solving
+// w.order holds player ids, or team numbers when w.teams is set; a team shares its money and its turn
+const sideOf = (w, i) => (w.teams ? w.teams.findIndex(t => t.includes(i)) : i);
 const cash = (w, i) => (w.money[i] || 0) + (w.round[i] || 0);
 const allCash = w => Object.fromEntries(w.order.map(i => [i, cash(w, i)]));
 const left = w => [...new Set([...w.phrase].filter(isLetter).map(base))].filter(l => !w.letters.includes(l));
@@ -170,10 +172,11 @@ const withWheel = fn => locked(async () => {
 // ---- the guest list. names[i], av[i] (character) and off (people who left) stay in step.
 const tidyName = n => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 18);
 const here = p => p.names.map((_, i) => i).filter(i => !p.off.includes(i));
+// People may share a human character, since names are never the same. Mascots stay one of a kind.
 function face(p,want,i){
   const used=new Set(here(p).filter(x=>x!==i).map(x=>portraitKey(p.av[x])));
   const a=Number.isInteger(want)&&want>=0&&want<AVATAR_COUNT ? want : normalizeLook(want);
-  if (a!=null && !used.has(portraitKey(a)))return a;
+  if (a!=null && (collectionOf(portraitBase(a))==='human' || !used.has(portraitKey(a))))return a;
   for(let n=0;n<AVATAR_COUNT;n++)if(!used.has(String(n)))return n;
   return 0;
 }
@@ -198,7 +201,8 @@ const join = (token, { name, av }) => guests(async (p, all) => {
   await redis('HSET', key(), 's:' + i, sha(token));
   return { i, av:p.av[i] };
 });
-const act = (i, m) => withWheel(w => { if (!w) return { error: 'The wheel hasn’t started.' }; const error = move(w, i, m, Date.now()); return error ? { error } : { w }; });
+// side: the host plays for a whole team or a person; otherwise i is the player who tapped
+const act = (i, m, side = false) => withWheel(w => { if (!w) return { error: 'The wheel hasn’t started.' }; if (!side) i = sideOf(w, i); if (!w.order.includes(i)) return { error: 'You’ll join in on the next phrase.' }; const error = move(w, i, m, Date.now()); return error ? { error } : { w }; });
 
 // ---- Christmas Quiz. The right answer stays here until the question closes.
 // a: the choices, right one first. They are shuffled each time a question is asked.
@@ -267,6 +271,10 @@ for i = 1, #m, 2 do if m[i] == 'now' then id = m[i + 1] end end
 return { id, m, redis.call('HGETALL', id == '${FIRST}' and ARGV[1] or ARGV[1] .. ':e:' .. id) }`;
 async function readOpen() { const [e, m, all] = await redis('EVAL', READ, '1', EVENTS, ROOT); return { e, events: listEvents(pairs(m)), all: pairs(all) }; }
 const goodDate = d => /^\d{4}-\d\d-\d\d$/.test(d) && !isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
+async function copySetup(from, to) {
+  const keep = ['setup', 'phrases', 'questions', 'translations'], had = await redis('HMGET', keyOf(from), ...keep), copy = keep.flatMap((k, i) => (had[i] ? [k, had[i]] : []));
+  if (copy.length) await redis('HSET', keyOf(to), ...copy);
+}
 async function changeEvent(m, { now, list }) {
   const save = ({ id, n, d }) => redis('HSET', EVENTS, 'e:' + id, JSON.stringify({ n, d }));
   if (m.save) {
@@ -277,8 +285,7 @@ async function changeEvent(m, { now, list }) {
     if (list.length >= MAX_EVENTS) return { error: 'That’s a lot of game nights. Delete an old one first.' };
     const made = randomBytes(5).toString('hex');
     // start with the open night's game list, wheel phrases and quiz questions, but no players or scores
-    const keep = ['setup', 'phrases', 'questions', 'translations'], had = await redis('HMGET', keyOf(now), ...keep), copy = keep.flatMap((k, i) => (had[i] ? [k, had[i]] : []));
-    if (copy.length) await redis('HSET', keyOf(made), ...copy);
+    await copySetup(now, made);
     if (list.length === 1) await save(list[0]); // the first one is only written down once there is a second
     await save({ id: made, n, d });
     return { id: made };
@@ -286,7 +293,17 @@ async function changeEvent(m, { now, list }) {
   const id = m.open || m.drop;
   if (!list.some(x => x.id === id)) return { error: 'That game night was deleted.' };
   if (m.open) { await redis('HSET', EVENTS, 'now', id); return { id }; }
-  if (id === now) return { error: 'That one is open. Open another one first.' };
+  if (id === now) {
+    // the open one can go too: every screen moves to the next date, or the last one that passed
+    const rest = list.filter(x => x.id !== id), today = new Date(Date.now() - 12 * 36e5).toISOString().slice(0, 10), key = x => x.d || '9999';
+    const ahead = rest.filter(x => key(x) >= today).sort((a, b) => key(a).localeCompare(key(b)))[0], next = ahead || rest.sort((a, b) => b.d.localeCompare(a.d))[0];
+    let to = next?.id;
+    if (!to) { // it was the only one, so leave an empty one with the same games and questions
+      to = randomBytes(5).toString('hex'); await copySetup(id, to);
+      await save({ id: to, n: 'Christmas Game Night', d: '' });
+    }
+    await redis('HSET', EVENTS, 'now', to);
+  }
   await redis('HDEL', EVENTS, 'e:' + id); await redis('DEL', keyOf(id));
   return { id };
 }
@@ -376,9 +393,14 @@ async function write(req, body, nights, { no, ok, reply }) {
       }
       if (g.remove && parse(all.live)?.g === 'wheel' && parse(all.live)?.step === 'play') {
         const w = parse(all.wheel);
-        if (w && w.phase !== 'solved' && w.order.includes(g.i) && !w.out.includes(g.i)) {
-          w.out.push(g.i);
-          if (w.order[w.turn] === g.i) nextTurn(w, Date.now(), Math.max(Date.now(), w.settle || 0));
+        let side = w ? sideOf(w, g.i) : -1;
+        if (w?.teams && side >= 0) { // the rest of the team plays on
+          w.teams[side] = w.teams[side].filter(i => i !== g.i);
+          if (w.teams[side].length) { side = -1; w.n++; await redis('HSET', key(), 'wheel', JSON.stringify(w)); }
+        }
+        if (w && w.phase !== 'solved' && w.order.includes(side) && !w.out.includes(side)) {
+          w.out.push(side);
+          if (w.order[w.turn] === side) nextTurn(w, Date.now(), Math.max(Date.now(), w.settle || 0));
           w.n++;
           await redis('HSET', key(), 'wheel', JSON.stringify(w));
         }
@@ -429,17 +451,20 @@ async function write(req, body, nights, { no, ok, reply }) {
   if (body.quiz) return reply(await (Number.isInteger(body.quiz.for) ? answer(body.quiz.for, body.quiz) : runQuiz(body.quiz)));
   if (body.wheel) {
     const m = body.wheel;
-    if (Number.isInteger(m.for)) return reply(await act(m.for, m)); // the host plays for someone without a phone
+    if (Number.isInteger(m.for)) return reply(await act(m.for, m, true)); // the host plays for someone without a phone
     return reply(await withWheel((w, list) => {
       const now = Date.now();
       if (m.next) {
-        const order = [...new Set(m.order)].filter(i => Number.isInteger(i) && i >= 0 && i < SLOTS), fresh = !w || w.id !== m.id;
+        const fresh = !w || w.id !== m.id, seenIds = new Set(), real = l => (Array.isArray(l) ? l : []).filter(i => Number.isInteger(i) && i >= 0 && i < SLOTS && !seenIds.has(i) && seenIds.add(i));
+        const teams = Array.isArray(m.teams) ? m.teams.slice(0, 4).map(real) : null;
+        if (!fresh && (teams?.length || 0) !== (w.teams?.length || 0)) return { error: 'The teams changed. Start the wheel again.' };
+        const order = teams ? teams.flatMap((t, i) => (t.length ? [i] : [])) : real(m.order);
         const used = fresh ? [] : w.used, p = list.find(p => !used.includes(p.t));
         if (!fresh && w.phase !== 'solved') return { error: 'Finish this phrase first.' };
         if (!order.length) return { error: 'Add players first.' };
         if (!p) return { error: 'No phrases left. Add one first.' };
         const sec = Math.min(120, Math.max(10, +m.sec || 30)), turn = used.length % order.length;
-        return { w: { n: 0, id: m.id, sec, order, turn, out: [], money: fresh ? {} : w.money, round: {}, phrase: p.t, hint: p.h, used: [...used, p.t], num: used.length + 1, letters: '', phase: 'spin', value: 0, spin: fresh ? null : { ...w.spin, at: 0 }, settle: now, deadline: now + (sec + 5) * 1000, msg: { k: 'new' } } };
+        return { w: { n: 0, id: m.id, sec, order, turn, out: [], money: fresh ? {} : w.money, round: {}, phrase: p.t, hint: p.h, used: [...used, p.t], num: used.length + 1, ...(teams ? { teams } : {}), letters: '', phase: 'spin', value: 0, spin: fresh ? null : { ...w.spin, at: 0 }, settle: now, deadline: now + (sec + 5) * 1000, msg: { k: 'new' } } };
       }
       if (!w) return { error: 'The wheel hasn’t started.' };
       if (m.skip && w.phase !== 'solved') { w.msg = { k: 'skip', i: w.order[w.turn] }; w.settle = now; nextTurn(w, now); }

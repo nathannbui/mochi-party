@@ -25,8 +25,8 @@ Do steps 3 and 4 above, then run `npx vercel --prod` again.
 
 1. **TV:** open the link on the TV or a laptop plugged into it, and choose **This is the TV**.
 2. **Your phone:** open the link, choose **I'm the host** and enter the PIN. Tap **Join as host** if you are.
-3. **Everyone else:** scan the code on the TV, type a name and pick a character. For someone without a phone, tap **Add player** on the host's phone.
-4. Tap **Start game night**. From there the gold button at the bottom is always the next step.
+3. **Everyone else:** scan the code on the TV, type a name and pick a character. People can share a human character, but everyone needs their own name. For someone without a phone, tap **Add player** on the host's phone.
+4. Tap **Start game night**. From there the yellow button at the bottom is always the next step.
 
 Only the host approves scores. **Send back** lets that player enter it again.
 The host tabs stay visible throughout the night. Use **Tonight** to edit the TV opening title or share the join code. During play this tab becomes **Live**. **Games** controls order and timers, **Players** manages the roster, and **Scores** shows standings. **Settings** includes game editors, display options and reset controls.
@@ -37,7 +37,9 @@ Open **Games → Library → Olympics** to choose games individually or add the 
 
 ## Fortune Wheel
 
-Fortune Wheel: phones never receive the hidden phrase. The starter phrases are in api/state.mjs, so add your own in the app if players might read this code.
+Before the wheel starts, the host chooses **Solo**, **2 teams**, **3 teams** or **4 teams**. A team shares its turns, its money and the points, and anyone on it can spin, pick a letter or solve. To swap two people, tap one and then the other.
+
+Phones never receive the hidden phrase. The starter phrases are in api/state.mjs, so add your own in the app if players might read this code.
 
 ## Christmas Quiz
 
@@ -46,8 +48,12 @@ Your newest questions are asked first. Phones never receive the right answer unt
 
 ## More than one game night
 
-**Settings → Name & date** has a list of dates. Tap **Add a game night**, give it a name and pick a date, then tap **Open** when you want to play it.
+**Settings → Game nights** has a list of dates. Tap **Add a game night**, give it a name and pick a date, then tap **Open** when you want to play it. The trash button deletes one, with its players and scores. If you delete the one that is open, every screen moves to your next game night.
 Each one keeps its own players and scores. The TV and every phone follow the one that is open, on the same link and QR code, so people join again for each new one.
+
+## TV design
+
+Open **Settings → TV design**. Pick one of the 12 ready-made designs, or mix your own starting screen layout, texture (glass, soft 3D or knitted), colors, border and background. The backgrounds include a Christmas tree, a snowy cabin and ornaments. **Color gradient** is off unless you turn it on. The TV changes right away, phones use the same background, and new game nights start with the same design.
 
 ## Local development
 
@@ -58,4 +64,7 @@ Run `npm test` with Node.js 20 or newer. Run `npm run dev` and open http://127.0
 - `index.html`, `app.js`, `app.css`, `tv.css`: the three views (player, host, TV)
 - `net.js`: talks to the server
 - `api/state.mjs`: the server, including the wheel
+- `bg/`: the photo backgrounds, rendered by `dev/scenes.py`
+- `w/`: the Fortune Wheel, rendered by `dev/wheel.py`
+- `k/`: the knitted artwork, drawn by `dev/knit.py`
 - `art/`: game animations and stills, `p0.png` to `p15.png`: characters, `f/`: fonts (OFL licensed)

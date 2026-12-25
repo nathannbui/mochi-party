@@ -52,6 +52,19 @@ test('Host-judged games reject player submissions and snowman turns are individu
     assert.equal((await submit(0,g)).code,['shiver','snowman'].includes(g)?200:400);
   }
 });
+test('People can share a human character but not a name, and mascots stay one of a kind',async()=>{
+  const {id}=(await host({event:{save:{n:'Sharing',d:'2026-12-27'}}})).data;
+  const first=(await api()).data.e;await host({event:{open:id}});
+  const join=(i,name,av)=>player(i,{join:{name,av}});
+  const look={...originalLook(20),cut:1};
+  assert.equal((await join(50,'Ann',20)).data.av,20);
+  assert.equal((await join(51,'Bob',20)).data.av,20);
+  for(const [i,n] of [[52,'Cam'],[53,'Dee']])assert.deepEqual((await join(i,n,look)).data.av,look);
+  assert.equal((await join(54,'ann',21)).code,409);
+  assert.equal((await join(54,'Eve',0)).data.av,0);
+  assert.notEqual((await join(55,'Fay',0)).data.av,0);
+  await host({event:{open:first}});await host({event:{drop:id}});
+});
 test('Even and odd groups split into exactly two balanced teams',()=>{
   for(let n=2;n<=16;n++){
     const p=Array.from({length:n},(_,i)=>i), t=drawTwoTeams(p);
@@ -70,4 +83,42 @@ test('Timed word cards share a clock and zero correct gets participation only',(
 test('Marching Man compares inches to old centimeter scores',()=>{
   assert.deepEqual(validateScore('march',{inches:2.25}),{inches:2.25});
   assert.deepEqual(rankRows('march',[{cm:10},{inches:0},{inches:3.94}].map(v=>({v}))).map(r=>r.pl),[1,2,2]);
+});
+test('Any game night can be deleted, including the open one',async()=>{
+  const now=async()=>(await api()).data, first=(await now()).e;
+  const later=(await host({event:{save:{n:'New Year',d:'2099-12-31'}}})).data.id, soon=(await host({event:{save:{n:'Boxing Day',d:'2099-12-26'}}})).data.id;
+  await host({event:{open:first}});
+  assert.equal((await api({event:{drop:first}})).code,401);
+  assert.equal((await host({event:{drop:first}})).code,200);
+  assert.equal((await now()).e,soon);
+  assert.equal((await host({event:{drop:later}})).code,200);
+  assert.equal((await now()).e,soon);
+  await host({e:soon,id:'setup',data:{on:['quiz']}});
+  await host({event:{drop:soon}});
+  const left=await now();
+  assert.equal(left.events.length,1);assert.notEqual(left.e,soon);
+  assert.deepEqual(left.docs.setup,{on:['quiz']});assert.deepEqual(left.seats,[]);
+});
+test('Fortune Wheel teams share a turn, their money and the points',async()=>{
+  await host({event:{save:{n:'Wheel teams',d:'2099-11-01'}}});
+  const night=(await api()).data.events.find(e=>e.n==='Wheel teams').id;await host({event:{open:night}});await host({id:'live',data:{g:'wheel',step:'play'}});
+  const ids=[];for(const k of [50,51,52,53])ids.push((await player(k,{i:undefined,join:{name:'W'+k}})).data.i);
+  const go=(k,m)=>player(50+k,{i:ids[k],wheel:m}),now=async()=>(await api()).data.wheel;
+  await host({phrases:[{t:'zzz aa',h:'Test'},{t:'bbb',h:'Two'}]});
+  await host({wheel:{next:1,id:'w1',sec:30,order:ids,teams:[[ids[0],ids[1]],[ids[2],ids[3]]]}});
+  let w=await now();assert.deepEqual(w.order,[0,1]);assert.equal(w.turn,0);
+  assert.equal((await go(2,{id:w.id,version:w.n,solve:'x'})).code,409); // the other team waits
+  assert.equal((await go(1,{id:w.id,version:w.n,solve:'nope'})).code,200); // a teammate can play the turn
+  w=await now();assert.equal(w.turn,1);
+  await host({guest:{i:ids[2],remove:1}}); // the rest of the team plays on
+  w=await now();assert.deepEqual(w.teams[1],[ids[3]]);assert.equal(w.turn,1);assert.deepEqual(w.out,[]);
+  assert.equal((await go(3,{id:w.id,version:w.n,solve:'ZZZ AA'})).code,200);
+  w=await now();assert.equal(w.phase,'solved');assert.equal(w.cash[1],500);
+  assert.equal((await host({wheel:{next:1,id:'w1',sec:30,order:ids}})).code,409); // can't switch to solo half way
+  await host({wheel:{next:1,id:'w1',sec:30,order:ids,teams:[[ids[0],ids[1]],[ids[3]]]}});
+  w=await now();assert.equal(w.num,2);assert.equal(w.cash[1],500);
+  await host({guest:{i:ids[3],remove:1}}); // an empty team is out
+  w=await now();assert.deepEqual(w.out,[1]);assert.equal(w.turn,0);
+  const R=rankRows('wheel',[{k:'t0',p:ids.slice(0,2),v:{n:0}},{k:'t1',p:[ids[3]],v:{n:500}}]);
+  assert.deepEqual(R.map(r=>[r.k,r.pts]),[['t1',5],['t0',1]]);
 });
