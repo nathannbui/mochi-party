@@ -4,7 +4,7 @@ import {extname,resolve} from 'node:path';
 import {useMemory} from './memory.mjs';
 useMemory();
 const {default:handler}=await import('../api/state.mjs');
-const types={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.woff2':'font/woff2'};
+const types={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.svg':'image/svg+xml','.woff2':'font/woff2'};
 createServer(async(req,res)=>{
   const pathname=new URL(req.url,'http://localhost').pathname;
   if(pathname==='/api/state'){
@@ -18,4 +18,4 @@ createServer(async(req,res)=>{
     try{const b=await readFile(file);res.setHeader('Content-Type',types[extname(file)]);return res.end(b)}catch{}
   }
   res.writeHead(404);res.end();
-}).listen(4173,'127.0.0.1',()=>console.log('Local game night at http://127.0.0.1:4173 (test PIN 1234, memory only)'));
+}).listen(+process.env.PORT||4173,'127.0.0.1',()=>console.log('Local game night on port '+(process.env.PORT||4173)+' (test PIN 1234, memory only)'));
