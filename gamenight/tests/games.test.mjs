@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {originalLook} from '../avatars.mjs';
 import {useMemory} from '../dev/memory.mjs';
-import {GAMES,rankRows,cupBracket,beatIndex,drawTwoTeams,validateScore,VIDEO_SECONDS,VIDEO_ROUNDS,videoRound,videoScore} from '../rules.mjs';
+import {GAMES,rankRows,cupBracket,beatIndex,drawTwoTeams,validateScore,VIDEO_SECONDS,VIDEO_ROUNDS,videoRound,videoScore,DEMO_SECONDS,demoAt} from '../rules.mjs';
 import {lock,unlock,tidyCode} from '../lock.mjs';
 useMemory();
 const {default:handler,BANK}=await import('../api/state.mjs');
@@ -193,4 +193,14 @@ test('the locked video opens with the family code and nothing else',async()=>{
   assert.deepEqual(new Uint8Array(await unlock(file,'ABCD EFGH JKMN')),video);
   await assert.rejects(unlock(file,'abcd-efgh-jkmp'));
   await assert.rejects(unlock(video,'abcd-efgh-jkmn'),/not a locked video/);
+});
+test('the demo shows two boards on the beat, then ends',()=>{
+  assert.deepEqual(demoAt(0),{part:'intro',round:0,shown:0,lit:-1});
+  assert.equal(demoAt(1.8).shown,1);
+  assert.deepEqual(demoAt(1.8+2.6+.01),{part:'round',round:0,shown:8,lit:0});
+  assert.equal(demoAt(1.8+2.6+2.59).lit,7);
+  const second=[];for(let t=1.8+157/30;t<1.8+2*157/30;t+=1/60){const s=demoAt(t);if(s.lit>=0&&s.lit!==second.at(-1))second.push(s.lit);assert.equal(s.round,1)}
+  assert.deepEqual(second,[0,1,2,3,4,5,6,7]);
+  assert.equal(demoAt(DEMO_SECONDS-.1).part,'end');
+  assert.equal(demoAt(DEMO_SECONDS+.1).part,'over');
 });

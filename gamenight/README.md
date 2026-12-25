@@ -55,6 +55,8 @@ CODE=xxxx-xxxx-xxxx node dev/lock.mjs path/to/video.mp4
 
 Removing the file later does not remove it from the repository’s history.
 
+**Play a demo on the TV** (on the game’s rules screen, or **Watch a demo** on the TV) runs a 17 second practice round first. It uses two random mascots at the video’s speed, so nothing from the real rounds is given away, and it needs no video or code.
+
 ## Fortune Wheel
 
 Before the wheel starts, the host chooses **Solo**, **2 teams**, **3 teams** or **4 teams**. A team shares its turns, its money and the points, and anyone on it can spin, pick a letter or solve. To swap two people, tap one and then the other.
