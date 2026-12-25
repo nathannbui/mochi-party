@@ -27,12 +27,15 @@
 
 /* ---------- base */
 *{box-sizing:border-box;min-width:0}
-html{background:var(--pine);scrollbar-color:var(--rule) transparent}
-body::before{content:'';position:fixed;inset:0;z-index:-1;background:url(k/stitch.svg),var(--pine)}
+/* the knit is painted on the page itself, so it runs behind the phone's clock and the browser's bar. Safari cuts anything fixed at their edge */
+html{background:url(k/stitch.svg) var(--pine);scrollbar-color:var(--rule) transparent}
+body::before{content:'';position:fixed;inset:0;z-index:-1}
+/* a picture or gradient has to be fixed, so it melts into the page color before it reaches those edges */
+html:has(body[data-glow=on]),html:has(body:not([data-photo=''])[data-photo]){background:var(--pine)}
 /* the host's TV background, dimmed so words stay easy to read; the gradient is a choice too */
-body[data-glow=on]::before{background:url(k/stitch.svg),radial-gradient(85% 48% at 100% 4%,#8a1730,#8a173000),radial-gradient(80% 44% at 0 96%,#1c7a62,#1c7a6200),var(--pine)}
+body[data-glow=on]::before{background:linear-gradient(var(--pine),#0b3b3300 16%,#0b3b3300 80%,var(--pine)),url(k/stitch.svg),radial-gradient(85% 48% at 100% 4%,#8a1730,#8a173000),radial-gradient(80% 44% at 0 96%,#1c7a62,#1c7a6200),var(--pine)}
 body[data-photo=tree]{--photo:url(bg/tree.webp)}body[data-photo=cabin]{--photo:url(bg/cabin.webp)}body[data-photo=table]{--photo:url(bg/table.webp)}body[data-photo=snow]{--photo:url(bg/snow.webp)}
-body:not([data-photo=''])[data-photo]::before{background:linear-gradient(#0b3b33a8,#0b3b33a8),var(--photo) 78% 50%/cover}
+body:not([data-photo=''])[data-photo]::before{background:linear-gradient(var(--pine),#0b3b33a8 16%,#0b3b33a8 80%,var(--pine)),var(--photo) 78% 50%/cover}
 .mochi{--w:148px;position:relative;width:var(--w);margin:26px auto 10px}.mochi img{display:block;width:100%;height:auto}
 .mochi span{position:absolute;right:0;bottom:61%;font-size:calc(var(--w)*.076);font-weight:700;line-height:1;white-space:nowrap}   /* sits in the logo's own gap, above "ochi" */
 body{margin:0;min-height:117.65dvh;color:var(--wool);font:500 17px/1.5 var(--b);-webkit-tap-highlight-color:transparent;overflow-x:clip;-webkit-font-smoothing:antialiased}
@@ -153,10 +156,11 @@ input[type=number]{appearance:textfield;-moz-appearance:textfield}input::-webkit
 .avatar-preview b,.avatar-preview small{display:block}.avatar-preview b{font:400 19px/1.2 var(--d);letter-spacing:-.02em;overflow-wrap:anywhere}.avatar-preview small{color:var(--ink2);font-size:14px;margin-top:4px}
 .avatar-preview.expanded,.avatar-preview.fixed-preview{position:sticky;top:0;z-index:2;background:#14473eF2;border-radius:16px;padding:10px;margin:-6px -4px}
 .customize{display:flex;align-items:center;gap:7px;border-radius:11px;min-height:44px;margin-top:8px;padding:0 15px;background:var(--mist);font-size:15px;font-weight:700}
-.picks{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 7px;justify-items:center;padding:4px 0 8px}
-.picks button{position:relative;width:100%;min-height:66px;display:grid;place-items:center;border-radius:14px}
-.picks .pic{width:clamp(48px,16.47vw,68px);height:clamp(48px,16.47vw,68px);transition:.2s var(--ease)}
-.picks [aria-pressed=true] .pic{box-shadow:0 0 0 3px var(--deep),0 0 0 7px var(--star)}
+.looks{display:grid;gap:14px}
+.picks{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 0;padding:0 0 2px}
+.picks button{position:relative;width:calc(100%/6);min-height:62px;display:grid;place-items:center;border-radius:14px}
+.picks .pic{width:min(86%,56px);height:auto;aspect-ratio:1;transition:.2s var(--ease)}
+.picks [aria-pressed=true] .pic{box-shadow:0 0 0 3px var(--deep),0 0 0 6px var(--star)}
 .picks :disabled{opacity:.25;filter:grayscale(1)}
 .portrait-colors,.closet-panel{display:grid;gap:14px}
 .color-label{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;font-weight:800}.color-label small{font-size:14px;color:var(--ink2);font-weight:500}
@@ -361,3 +365,8 @@ small strong{display:inline-block;padding:0 7px;margin-right:3px;border-radius:6
 .switch i{flex:none;position:relative;width:58px;height:34px;border-radius:20px;background:#041c17;box-shadow:inset 0 2px 5px #0008;transition:background .2s}.switch i::after{content:'';position:absolute;top:4px;left:4px;width:26px;height:26px;border-radius:50%;background:var(--wool);box-shadow:0 2px 5px #0007;transition:translate .2s var(--ease)}.switch[aria-checked=true] i{background:var(--star)}.switch[aria-checked=true] i::after{translate:24px 0}
 /* opened from the Home Screen there is no browser bar, so pages without a header keep clear of the clock */
 main.screen:first-child{padding-top:calc(22px + env(safe-area-inset-top))}
+/* joining fits one screen. While someone types their name, only the name and the button stay, so the keyboard covers nothing */
+[data-k=join]>.mochi{--w:104px;margin:8px auto 0}main.screen[data-k=join]{padding-top:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));gap:12px}
+[aria-invalid=true]{box-shadow:inset 0 2px 6px #0006,0 0 0 2px var(--rose)!important}
+@media(pointer:coarse){#joinform:has(#nm:focus) .looks,.join:has(#nm:focus)>.link{display:none}}
+[data-k=join] #joinform>.btn{position:sticky;bottom:calc(12px + env(safe-area-inset-bottom));z-index:3;box-shadow:inset 0 1px 0 #fff9,0 8px 20px -8px #000a}
