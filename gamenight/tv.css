@@ -83,11 +83,11 @@
 .cast.tight{--gap:4px;row-gap:16px;padding-inline:12px}.cast.tight b{--f:20px}:is(#tv,.tvp) .cast.tight .pic{width:66px;height:66px}
 :is(#tv,.tvp) .cast :is(.ok,.sent) .pic{box-shadow:0 0 0 5px var(--acc)}.cast .ok b{color:var(--acc)}.cast .give{opacity:.55}.cast em{font-size:20px;line-height:1}
 .cast>span>svg,.cast .tally{position:absolute;top:-8px;left:calc(50% + 16px);min-width:36px;height:36px;padding:6px;border-radius:20px;background:var(--acc);color:#12302a;box-shadow:0 3px 8px #0006;text-shadow:none}[data-c=snow] .cast>span>svg,[data-c=snow] .cast .tally{color:#fff}.cast .tally{display:grid;place-items:center;padding:0 9px;font-size:21px;font-weight:800}
-.intro:has(.cast.two) .scan{display:none}.game:has(.cast.two){gap:26px}:is(#tv,.tvp) .game:has(.cast.two) .ring,:is(#tv,.tvp) .game:has(.solo-turn) .ring{width:380px;height:380px}:is(#tv,.tvp) .game:has(.solo-turn):has(.cast.two){gap:18px}:is(#tv,.tvp) .game:has(.solo-turn):has(.cast.two) .ring{width:300px;height:300px}:is(#tv,.tvp) .game:has(.solo-turn):has(.cast.two) .ring b{font-size:110px}
-.scan{display:flex;align-items:center;gap:20px;font-size:25px;color:var(--soft);margin-top:6px}.scan svg{width:150px;height:150px;border-radius:12px;flex:none}.scan b{display:block;color:var(--fg)}
+.game:has(.cast.two){gap:26px}:is(#tv,.tvp) .game:has(.cast.two) .ring,:is(#tv,.tvp) .game:has(.solo-turn) .ring{width:380px;height:380px}:is(#tv,.tvp) .game:has(.solo-turn):has(.cast.two){gap:18px}:is(#tv,.tvp) .game:has(.solo-turn):has(.cast.two) .ring{width:300px;height:300px}:is(#tv,.tvp) .game:has(.solo-turn):has(.cast.two) .ring b{font-size:110px}
+
 :is(#tv,.tvp) .round-details{gap:10px 26px}:is(#tv,.tvp) .round-details span{font-size:28px;color:var(--soft)}:is(#tv,.tvp) .round-details span+span{padding-left:26px;border-color:var(--rule)}
 :is(#tv,.tvp) .solo-turn{justify-self:start;align-self:start;gap:24px;padding:14px 32px 14px 18px;border-radius:24px;background:#ffc63d;color:var(--ink)}:is(#tv,.tvp) .solo-turn .pic{width:84px;height:84px}:is(#tv,.tvp) .solo-turn small{font-size:24px}:is(#tv,.tvp) .solo-turn b{font-size:38px}
-:is(#tv,.tvp) .party-intro{gap:22px}:is(#tv,.tvp) .party-intro h1{font-size:68px}:is(#tv,.tvp) .party-intro .how{font-size:34px}:is(#tv,.tvp) .party-intro .win{font-size:31px}:is(#tv,.tvp) .game:has(.solo-turn) h1{font-size:56px}
+:is(#tv,.tvp) .game:has(.solo-turn) h1{font-size:56px}
 
 /* results: a knitted podium */
 :is(#tv,.tvp) .panel.side{background:var(--surf);box-shadow:var(--surf-sh);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);position:absolute;right:80px;top:70px;width:600px;bottom:110px;border-radius:40px;padding:40px 28px;display:flex;flex-direction:column;gap:20px}
@@ -98,7 +98,6 @@
 .pod small{font-size:26px;color:var(--soft);font-weight:500}:is(#tv,.tvp) .pod .pic{width:150px;height:150px}:is(#tv,.tvp) .pod .faces.n2 .pic{width:122px;height:122px}:is(#tv,.tvp) .pod .faces.n3 .pic{width:98px;height:98px}
 .pod>div{width:100%;margin-top:10px;border-radius:26px;background:#ffc63d;color:var(--ink);box-shadow:inset 0 4px 0 #ffffff99,0 26px 50px -18px #000a;display:grid;place-items:start center;padding-top:26px}.pod strong{font:400 66px/1 var(--d)}
 .pod.p1>div{height:310px}.pod.p2>div{height:215px;background:#eef3f1}.pod.p3>div{height:145px;background:#a3182f;color:#fff}.res:has(.cast.two) .pod.p1>div{height:205px}.res:has(.cast.two) .pod.p2>div{height:150px}.res:has(.cast.two) .pod.p3>div{height:105px}.res:has(.cast.two) .pod>div{padding-top:20px}
-
 
 /* the winner */
 .champ{position:absolute;left:0;width:1240px;top:0;bottom:76px;display:grid;justify-items:center;align-content:center;gap:18px;text-align:center}
@@ -128,7 +127,7 @@
 .pods2.m{width:400px}.pods2.m>div{padding:8px 20px 8px 10px}:is(#tv,.tvp) .pods2.m .pic{width:68px;height:68px}.pods2.m em{font-size:24px}.pods2.m strong{font-size:30px}.pods2.s{gap:9px;grid-template-columns:1fr 1fr}.pods2.s>div{padding:9px 12px 9px 9px;gap:10px;border-radius:16px}:is(#tv,.tvp) .pods2.s .pic{width:50px;height:50px}.pods2.s em{font-size:20px}.pods2.s strong{font-size:22px}.pods2.s .on{transform:none}
 
 [data-c=snow] .knit.spark{color:#8fa6b5}[data-c=snow] .knit.bell{color:#d69412}[data-c=snow] .knit.gift{color:#c8203a}[data-c=snow] .knit.tree{color:#17724f}
-:is(#tv,.tvp) .race-teams{max-width:1350px}:is(#tv,.tvp) .intro .race-teams>section{padding:18px 20px;grid-template-columns:1fr 1fr;gap:10px 12px}:is(#tv,.tvp) .intro .race-teams h3{grid-column:1/-1}:is(#tv,.tvp) .intro .race-teams{gap:16px;max-width:100%}:is(#tv,.tvp) .intro .race-teams section div{font-size:22px;gap:10px}.intro:has(.race-teams) .scan{display:none}:is(#tv,.tvp) .intro .race-teams .pic{width:44px;height:44px}:is(#tv,.tvp) .intro .race-teams h3{font-size:27px;margin:0}
+:is(#tv,.tvp) .race-teams{max-width:1350px}
 /* quiz */
 .quiz{position:absolute;inset:50px 110px 100px;display:flex;flex-direction:column;justify-content:center;gap:34px}.quiz .qhead{justify-content:flex-start;gap:26px;min-height:80px}:is(#tv,.tvp) .quiz h1{font-size:76px}:is(#tv,.tvp) .quiz h1.long{font-size:58px}:is(#tv,.tvp) .quiz .wt{min-width:110px;height:80px;font-size:40px;border-radius:20px}
 .quiz .tiles{grid-template-columns:1fr 1fr;gap:26px}.quiz .tile{min-height:150px;padding:20px 30px 20px 22px;gap:24px;border-radius:26px;font-size:42px;box-shadow:inset 0 -9px 0 #0003}.quiz .tile i{width:88px;height:88px;border-radius:20px;font-size:40px}.quiz .tile em{max-width:270px;justify-content:flex-end}:is(#tv,.tvp) .quiz .tile .pic{width:56px;height:56px}.quiz .tile.right{outline-width:9px;outline-offset:4px}
@@ -143,7 +142,6 @@
 :is(#tv,.tvp) .olympic-tv .lab{font-size:38px}.olympic-tv p{font-size:40px}:is(#tv,.tvp) .olympic-tv [lang=vi]{font-size:92px;line-height:1.25;overflow-wrap:anywhere;max-width:100%}:is(#tv,.tvp) .olympic-tv h2{color:var(--acc);font-size:58px;overflow-wrap:anywhere;max-width:100%}
 :is(#tv,.tvp) .beat-player{font-size:46px;gap:22px}:is(#tv,.tvp) .beat-player .pic{width:95px;height:95px}
 :is(#tv,.tvp) .beat-grid{gap:24px;width:1400px}:is(#tv,.tvp) .beat-grid>div{font-size:44px;gap:14px;border-radius:30px;background:var(--surf);box-shadow:var(--surf-sh);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);color:var(--fg);padding:26px 20px 18px}:is(#tv,.tvp) .beat-grid .knit{width:150px}:is(#tv,.tvp) .beat-grid .lit{background:#ffc63d;color:var(--ink);box-shadow:0 0 0 10px var(--holly)}
-.race-tv-draw{position:absolute;top:0;bottom:76px;right:80px;width:900px;display:grid;align-items:center}
 :is(#tv,.tvp) .race-teams{gap:28px;max-width:1350px}:is(#tv,.tvp) .race-teams>section{gap:14px;padding:32px;border-radius:28px}:is(#tv,.tvp) .race-teams h3{font-size:36px;margin-bottom:10px}:is(#tv,.tvp) .race-teams section div{font-size:30px;gap:18px}:is(#tv,.tvp) .race-teams section div>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:is(#tv,.tvp) .race-teams .pic{width:60px;height:60px}
 
 /* the host's small preview of the opening title */
@@ -194,3 +192,69 @@
 .scoring .cast>.wait{opacity:.42}.scoring .cast>.sent em{color:var(--acc);font-weight:800}
 /* before anyone touches the TV page it cannot make a sound */
 .sound-hint{position:absolute;z-index:6;left:50%;top:14px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:26px;background:#000c;color:#fff;font-weight:700;font-size:16px;white-space:nowrap;box-shadow:0 10px 30px #000a}.sound-hint .ic{width:22px;height:22px}
+
+/* ---------- before each game: how to play on the left, the picture, who's playing and the join code, all on one grid */
+.brief{position:absolute;left:80px;top:64px;width:1760px;height:896px;display:grid;grid-template-columns:768px 592px 336px;grid-template-rows:480px 384px;gap:32px}
+[data-s=glass]{--panel:linear-gradient(#ffffff17,#ffffff17),color-mix(in srgb,var(--well) 62%,transparent)}[data-s=soft],[data-s=knit]{--panel:var(--surf)}
+.brief>*{position:relative;min-width:0;min-height:0;border-radius:36px;background:var(--panel);box-shadow:var(--surf-sh);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);animation:brief-in .7s var(--ease) backwards}
+.brief>:nth-child(2){animation-delay:.1s}.brief>:nth-child(3){animation-delay:.2s}.brief>:nth-child(4){animation-delay:.3s}
+@keyframes brief-in{from{opacity:0;transform:translateY(40px)}}
+.brief-info{grid-area:1/1/3/2;display:flex;flex-direction:column;gap:30px;padding:48px 52px 44px}
+.brief-meta{display:flex;flex-wrap:wrap;gap:12px}.brief-meta .round-details{display:contents}
+:is(#tv,.tvp) .brief-meta :is(p,.round-details span){margin:0;padding:8px 20px;border:0;border-radius:40px;background:var(--inbg);font-size:25px;font-weight:700;color:var(--fg);white-space:nowrap}
+:is(#tv,.tvp) .brief-meta p{background:var(--acc);color:var(--g)}
+[data-s=soft] .brief-meta .round-details span{box-shadow:inset 4px 4px 9px var(--lo),inset -4px -4px 9px var(--hi)}
+:is(#tv,.tvp) .brief h1{margin:0;font-size:min(104px,calc(664px / (var(--w) * .72)));line-height:1.04;text-wrap:balance}
+.brief-how{margin:0;padding:0;list-style:none;display:grid;gap:22px;font-size:34px;line-height:1.34;counter-reset:step}p.brief-how{font-size:42px}
+.brief-how li{counter-increment:step;display:grid;grid-template-columns:52px 1fr;gap:20px;align-items:start}
+.brief-how li::before{content:counter(step);width:52px;height:52px;margin-top:-3px;border-radius:50%;display:grid;place-items:center;font:27px/1 var(--d);background:var(--acc);color:var(--g)}
+:is(#tv,.tvp) .brief.long h1{font-size:min(86px,calc(664px / (var(--w) * .72)))}.brief.short .brief-how{font-size:41px;gap:28px}.brief.short p.brief-how{font-size:46px}.brief.long .brief-how{font-size:31px;gap:16px}.brief.long .brief-info{gap:24px}
+.brief-win{margin:auto 0 0;display:flex;align-items:center;gap:22px;padding:22px 28px;border-radius:26px;background:#7d1127;color:#fff4ea;font-size:33px;font-weight:800;line-height:1.28;box-shadow:inset 0 2px 0 #ffffff40,0 18px 36px -18px #000c}
+.brief-win .ic{width:54px;height:54px;flex:none;color:#ffc63d}
+.brief-art{grid-area:1/2/2/4;overflow:hidden}
+:is(#tv,.tvp) .brief-art{box-shadow:var(--surf-sh),0 0 0 8px color-mix(in srgb,var(--fg) 14%,transparent)}
+.brief .brief-art .frame{position:absolute;inset:0;width:100%;height:100%;border-radius:36px;box-shadow:none}
+.brief .brief-art .wheelcam.still{left:50%;top:50%;right:auto;width:440px;height:440px;margin:-208px 0 0 -220px}.brief.drawn .brief-art .wheelcam.still{width:290px;height:290px;margin:-136px 0 0 -145px}.brief .wheelcam .ptr{width:44px;height:56px;margin-left:-22px;top:-28px}
+.brief-who{grid-area:2/2;display:flex;flex-direction:column;gap:12px;padding:22px 28px}
+:is(#tv,.tvp) .brief-who h2{margin:0;font-size:30px;color:var(--acc)}.brief-who>p{margin:auto;font-size:30px;color:var(--fg2);text-align:center}
+.brief-who .cast{width:100%;margin:auto 0;padding:6px 0 0;row-gap:14px;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+:is(#tv,.tvp) .brief-who .cast .pic{width:80px;height:80px}
+:is(#tv,.tvp) .brief-who .cast.two .pic{width:70px;height:70px}
+.brief-who .cast.rows3{row-gap:8px}.brief-who .cast.rows3>span{gap:4px}.brief-who .cast.rows3 b{--f:18px}:is(#tv,.tvp) .brief-who .cast.rows3 .pic{width:54px;height:54px}
+.brief-join{grid-area:2/3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center}
+.brief-join svg{width:236px;height:236px;border-radius:18px;flex:none}
+.brief-join p{margin:0;font-size:22px;color:var(--fg2)}.brief-join b{display:block;font:400 33px/1.25 var(--d);color:var(--fg)}
+/* square pictures: the picture and a big code side by side, everyone across the bottom */
+.brief.square{grid-template-columns:768px 512px 416px;grid-template-rows:512px 352px}
+.brief.square .brief-art{grid-area:1/2}.brief.square .brief-join{grid-area:1/3;gap:22px}.brief.square .brief-who{grid-area:2/2/3/4}
+.brief.square .brief-join svg{width:312px;height:312px}.brief.square .brief-join b{font-size:40px}.brief.square .brief-join p{font-size:26px}
+:is(#tv,.tvp) .brief.square .brief-who .cast .pic{width:112px;height:112px}:is(#tv,.tvp) .brief.square .brief-who .cast.two .pic{width:76px;height:76px}
+/* once teams are drawn they are the thing to look at: they take the big space and the picture moves below */
+.brief.wide.drawn{grid-template-columns:768px 640px 288px;grid-template-rows:544px 320px}
+.brief.square.drawn{grid-template-columns:768px 352px 576px;grid-template-rows:512px 352px}
+.brief.drawn .brief-who{grid-area:1/2/2/4}.brief.drawn .brief-art{grid-area:2/2}.brief.drawn .brief-join{grid-area:2/3}
+.brief.wide.drawn .brief-join{gap:10px}.brief.wide.drawn .brief-join svg{width:196px;height:196px}.brief.wide.drawn .brief-join b{font-size:28px}.brief.wide.drawn .brief-join p{display:flex;flex-direction:column}
+.brief.square.drawn .brief-join{flex-direction:row;gap:32px;text-align:left}.brief.square.drawn .brief-join svg{width:272px;height:272px}.brief.square.drawn .brief-join b{font-size:34px}.brief.square.drawn .brief-join p{font-size:21px}
+.brief-pairs{flex:1;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-auto-rows:1fr;gap:16px;width:100%}
+.brief-pairs>div{display:grid;justify-items:center;align-content:center;min-width:0;padding:12px 8px;border-radius:24px;background:var(--inbg)}
+.brief-pairs .faces{display:flex;margin-bottom:10px}.brief-pairs b{max-width:100%;font-size:25px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(#tv,.tvp) .brief-pairs .pic{width:92px;height:92px}:is(#tv,.tvp) .brief-pairs .faces.n3 .pic{width:64px;height:64px}
+:is(#tv,.tvp) .brief.drawn .race-teams{flex:1;width:100%;max-width:100%;margin:0;gap:16px}
+:is(#tv,.tvp) .brief.drawn .race-teams.n3{grid-template-columns:repeat(3,minmax(0,1fr))}:is(#tv,.tvp) .brief.drawn .race-teams.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
+:is(#tv,.tvp) .brief.drawn .race-teams>section{padding:18px 20px;gap:10px 12px;border-radius:24px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto;grid-auto-rows:1fr;align-content:stretch}
+:is(#tv,.tvp) .brief.drawn .race-teams h3{grid-column:1/-1;margin:0;font-size:32px}
+:is(#tv,.tvp) .brief.drawn .race-teams section div{font-size:26px;gap:12px;min-width:0}
+:is(#tv,.tvp) .brief.drawn .race-teams section div>span:last-child{white-space:normal;line-height:1.15;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+:is(#tv,.tvp) .brief.drawn .race-teams .pic{width:56px;height:56px;flex:none}
+/* two small teams: bigger faces and names, in the middle of the card */
+:is(#tv,.tvp) .brief.few .race-teams.n2>section{grid-template-columns:auto;grid-auto-rows:auto;justify-content:center;align-content:center;gap:16px}
+:is(#tv,.tvp) .brief.few .race-teams.n2 h3{text-align:center;font-size:40px;margin-bottom:6px}
+:is(#tv,.tvp) .brief.few .race-teams.n2 section div{font-size:32px;gap:16px}
+:is(#tv,.tvp) .brief.few .race-teams.n2 .pic{width:66px;height:66px}
+:is(#tv,.tvp) .brief-pairs.roomy .pic{width:140px;height:140px}:is(#tv,.tvp) .brief-pairs.roomy .faces.n3 .pic{width:100px;height:100px}
+.brief-pairs.roomy .faces{margin-bottom:18px}.brief-pairs.roomy b{font-size:32px}
+/* three or four teams get one column each, a size smaller */
+:is(#tv,.tvp) .brief.drawn .race-teams:is(.n3,.n4)>section{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto;align-content:start;gap:6px;padding:14px 16px}
+:is(#tv,.tvp) .brief.drawn .race-teams:is(.n3,.n4) section div{font-size:24px;gap:10px}
+:is(#tv,.tvp) .brief.drawn .race-teams:is(.n3,.n4) .pic{width:46px;height:46px}
+@media(prefers-reduced-motion:reduce){.brief>*{animation:none}}
