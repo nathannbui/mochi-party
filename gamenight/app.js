@@ -1,8 +1,8 @@
 // Mochi Party. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig, DICE_GAMES } from './rules.mjs?v=20261225-66';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-66';
-import { paintPortraits } from './portraits.mjs?v=20261225-66';
+import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig, DICE_GAMES, VIDEO_SECONDS, VIDEO_SWEEP, VIDEO_ROUNDS, videoRound, videoScore } from './rules.mjs?v=20261225-67';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-67';
+import { paintPortraits } from './portraits.mjs?v=20261225-67';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -76,7 +76,14 @@ const res = g => S[g] || {}, val = (g, k) => res(g).v?.[k] || {};
 const listed = a => (a.length > 2 ? a.slice(0, -1).join(', ') + ' and ' + a.at(-1) : a.join(' and '));
 const label = r => r.team || listed(r.p.map(name));
 const lenOf = g => (g === 'final' ? 30 : S.setup?.len?.[g] || G[g]?.t || 0);
+// the beat game plays either word cards or your own video, and reads differently for each
+const videoMode = () => S.setup?.beatvideo !== false;
+const BEAT_TEXT = [
+  { how: 'Take turns. Say each word as its card lights up. The host counts how many you get right on the beat.', need: 'A clear view of the TV or phone', win: 'Most words on beat out of eight wins.', format: '8 beats' },
+  { how: 'Take turns. Say each name on the beat as its photo lights up. The host taps Missed when someone slips, and the video keeps score.', need: 'Your video, added on the TV screen', win: 'Most rounds said on the beat wins.', format: '15 rounds' },
+];
 function sync() {
+  Object.assign(G.onbeat, BEAT_TEXT[+videoMode()]);
   const on = (S.setup?.on || DEFAULT).filter(id => G[id]), done = LIB.filter(g => S[g.id]?.done && !on.includes(g.id)).map(g => g.id);
   GAMES = [...done, ...on].map(id => G[id]);
   P = (S.players?.names || []).map((_, i) => i).filter(i => !S.players.off?.includes(i));
@@ -127,7 +134,7 @@ function words(g, v) {
   if (G[g].one) return x ? 'Opened the present' : 'Played along'; // one present, one winner
   if (t === DISTANCE) return x ? -x + (x === -1 ? ' inch away' : ' inches away') : 'Inside, 0 inches';
   if(t==='race')return v.place===1?'Winners':'Runners-up';
-  if(t==='translate'||t==='beat')return v.n+(t==='translate'?` / ${v.of||5} correct`:' / 8 on beat');
+  if(t==='translate'||t==='beat')return v.n+(t==='translate'?` / ${v.of||5} correct`:v.of===VIDEO_ROUNDS.length?` / ${v.of} rounds`:' / 8 on beat');
   if (t === DUEL) return v.place === 1 ? 'Champion' : v.place === 2 ? 'Finalist' : v.place === 3 ? 'Semifinalist' : ord(v.place) + ' place';
   if (t === QUIZ) return `${v.n} right`; if (t === WHEEL) return cash(x); if (t === COUNT) return `${x} ${one(x, G[g].u)}`; if (t === MATCH) return `${x} right`;
   if (v.out) return G[g].cups ? `Didn’t finish, ${v.c} cup${v.c === 1 ? '' : 's'}` : 'Didn’t finish';
@@ -360,7 +367,7 @@ function playerUI() {
 }
 const RULES = '1st place gets 5 points, 2nd gets 3, 3rd gets 2 and everyone else gets 1. Most points at the end wins the grand prize.';
 const teamName=i=>WTEAMS[i];
-const special=s=>['race','translate','beat','review'].includes(s);
+const special=s=>['race','translate','beat','video','review'].includes(s);
 const stageBox=html=>`<section class="${role==='tv'?'olympic-tv':'card pass olympic-card'}">${html}</section>`;
 function teamBoard(g,winner=-1){
   return `<div class="race-teams n${(res(g).teams||[]).length}">${(res(g).teams||[]).map((team,i)=>`<section><h3>${teamName(i)}${winner===i?' wins':''}</h3>${team.map(p=>`<div>${pic(p)}<span>${E(name(p))}</span></div>`).join('')}</section>`).join('')}</div>`;
@@ -390,10 +397,99 @@ function showOlympic(values){
 function olympicIntro(g){
   if(g==='vietnamese')return btn('editPhrases','Edit Vietnamese phrases','soft',sending?'disabled':'');
   if(g!=='onbeat')return '';
-  return `<h3>Beat speed</h3><div class="steps-three">${[[1000,'Slow'],[750,'Normal'],[500,'Fast']].map(([n,l])=>`<button data-a="tempo" data-i="${n}" aria-pressed="${(S.live.interval||750)===n}">${l}</button>`).join('')}</div>`;
+  const choose=(a,list,now)=>`<div class="steps-three ${list.length<3?'halves':''}">${list.map(([n,l])=>`<button data-a="${a}" data-i="${n}" aria-pressed="${now===n}">${l}</button>`).join('')}</div>`;
+  const how=`<h3>Play with</h3>${choose('vmode',[[1,'Your video'],[0,'Word cards']],+videoMode())}`;
+  if(videoMode())return `${how}<h3>Misses allowed</h3>${choose('vlives',[[1,'1'],[3,'3'],[0,'No limit']],maxMisses())}<p class="fine">A turn ends on the last miss. Add your video once with the <b>Add video</b> button on the TV screen.</p>`;
+  return `${how}<h3>Beat speed</h3>${choose('tempo',[[1000,'Slow'],[750,'Normal'],[500,'Fast']],S.live.interval||750)}`;
+}
+
+// ---------- the beat game with your own video. The TV plays it from its own device, so it is never uploaded.
+const maxMisses = () => S.setup?.lives ?? 3; // 0: no limit
+const videoAt = () => (S.live?.goAt ? (srv() - S.live.goAt) / 1000 : null);
+// the second this turn ended, or null while it is still going
+const videoEnd = () => { const t = videoAt(); return t === null ? null : S.live.stop ?? (t >= VIDEO_SECONDS ? VIDEO_SECONDS : null); };
+const videoPhase = () => (!S.live?.goAt ? 'wait' : videoEnd() !== null ? 'over' : videoAt() < 0 ? 'count' : 'play');
+const videoPoints = () => S.live.count ?? videoScore(S.live.missed || [], videoEnd() ?? videoAt() ?? 0);
+const videoDots = t => `<span class="vdots" aria-hidden="true">${VIDEO_ROUNDS.map((at, r) => `<i class="${S.live.missed?.includes(r) ? 'miss' : at + VIDEO_SWEEP <= t ? 'got' : ''}"></i>`).join('')}</span>`;
+function hearts() {
+  const all = maxMisses(), left = Math.max(0, all - (S.live.missed?.length || 0));
+  return all ? `<span class="lives" role="img" aria-label="${left} of ${all} misses left">${Array.from({ length: all }, (_, k) => `<i class="${k < left ? '' : 'gone'}">♥\uFE0E</i>`).join('')}</span>` : '';
+}
+// turns go by player, not by place in the list, so someone leaving or joining never skips anyone
+const videoLeft = counts => who(cur()).filter(i => !counts?.['p' + i]);
+const videoNth = () => `Turn ${who(cur()).length - videoLeft(S.live.counts).length + 1} of ${who(cur()).length}`;
+function videoTurn(p, counts) { live({ step: 'video', p, counts, goAt: 0, missed: [], stop: null, count: null }); draw(); }
+function videoDone(n) {
+  const counts = { ...S.live.counts, ['p' + S.live.p]: { n, of: VIDEO_ROUNDS.length } }, left = videoLeft(counts);
+  if (left.length) videoTurn(left[0], counts); else showOlympic(counts);
+}
+
+// the video element lives on through redraws; the file is kept in this browser so it is only added once
+const movie = Object.assign(document.createElement('video'), { id: 'movie', playsInline: true, preload: 'auto' });
+movie.setAttribute('playsinline', '');
+let movieStuck = false, movieAsked = false, movieSought = 0;
+const movieDb = (mode, run) => new Promise((ok, no) => {
+  const req = indexedDB.open('mochi-video', 1);
+  req.onupgradeneeded = () => req.result.createObjectStore('f');
+  req.onerror = () => no(req.error);
+  req.onsuccess = () => { const db = req.result, tx = db.transaction('f', mode), r = run(tx.objectStore('f')); tx.oncomplete = () => { db.close(); ok(r.result); }; tx.onabort = () => { db.close(); no(tx.error); }; };
+});
+function useMovie(file) { if (movie.src) URL.revokeObjectURL(movie.src); movie.src = URL.createObjectURL(file); movieStuck = false; }
+function recallMovie() {
+  if (movieAsked) return; movieAsked = true;
+  movieDb('readonly', s => s.get('beat')).then(file => { if (file && !movie.src) { useMovie(file); draw(); } }).catch(() => {});
+}
+const picker = Object.assign(document.createElement('input'), { type: 'file', accept: 'video/*', hidden: true, id: 'videofile' });
+document.body.append(picker);
+picker.addEventListener('change', () => {
+  const file = picker.files[0]; picker.value = ''; if (!file) return;
+  // only this video's rounds line up with the scoring, so check its length first
+  const probe = document.createElement('video'), url = URL.createObjectURL(file), done = msg => { URL.revokeObjectURL(url); if (msg) toast(msg); };
+  probe.preload = 'metadata';
+  probe.onerror = () => done('That file didn’t open. Choose the video file (MP4).');
+  probe.onloadedmetadata = () => {
+    if (Math.abs(probe.duration - VIDEO_SECONDS) > 2) return done('That’s a different video. Choose the one that’s 1 minute 33 seconds long.');
+    done(); useMovie(file); movieDb('readwrite', s => s.put(file, 'beat')).catch(() => toast('Added. If this screen reloads, add it again.')); draw();
+  };
+  probe.src = url; probe.load();
+});
+// follow the host's clock, so the TV and the scoring are on the same round
+function syncMovie() {
+  const on = role === 'tv' && step() === 'video' && movie.src, phase = on ? videoPhase() : '';
+  if (phase !== 'play') { if (!movie.paused) movie.pause(); if ((phase === 'wait' || phase === 'count') && movie.currentTime > 0.05) movie.currentTime = 0; return; }
+  const t = videoAt();
+  if (movie.seeking || t >= movie.duration) return;
+  if (Math.abs(movie.currentTime - t) > 0.75 && Date.now() - movieSought > 2500) { movieSought = Date.now(); movie.currentTime = t; }
+  else if (movie.ended) return;
+  if (movie.paused && !movieStuck) movie.play().catch(e => { if (e.name === 'NotAllowedError') { movieStuck = true; draw(); } });
+}
+// Safari only plays a video with sound after a tap has touched it
+document.addEventListener('click', () => { if (role === 'tv' && movie.src && movie.paused && !(step() === 'video' && videoPhase() !== 'wait')) movie.load(); }, true);
+const videoReady = () => (movie.src ? `<p class="vready">${ic('check')} Video ready on this screen</p>` : btn('pickvideo', 'Add the video on this screen', 'gold vadd'));
+
+function videoTv() {
+  const p = S.live.p, phase = videoPhase(), on = phase === 'count' || phase === 'play';
+  const film = `<div class="vwrap ${on && movie.src ? '' : 'off'}" data-k="vwrap"><div class="vbox" data-k="vbox" data-own="1"></div></div>`;
+  if (!on || !movie.src) return `${film}<div class="vcard" data-k="vcard"><p class="lab">${phase === 'over' ? G[cur()].n : videoNth()}</p>${pic(p, 'huge')}<h1>${phase === 'over' ? `${videoPoints()} of ${VIDEO_ROUNDS.length}` : `${E(name(p))}, you’re up`}</h1><p>${phase === 'over' ? `Rounds ${E(name(p))} said on the beat` : 'Say each name as its photo lights up.'}</p>${phase === 'over' ? videoDots(videoEnd()) : videoReady()}</div>`;
+  return `${film}${phase === 'count' ? `<b class="vcount" data-k="vcount">${Math.min(3, Math.ceil(-videoAt()))}</b>` : ''}${movieStuck ? btn('moviego', 'Tap to start the video', 'gold vstuck') : ''}<div class="vbar" data-k="vbar">${pic(p)}<b>${E(name(p))}</b>${hearts()}${videoDots(videoAt())}<strong>${videoPoints()}</strong></div>`;
+}
+function videoHost() {
+  const p = S.live.p, phase = videoPhase(), missed = S.live.missed || [], next = videoLeft(S.live.counts).find(i => i !== p);
+  const card = body => `<section class="card pass olympic-card"><p class="lab">${videoNth()}</p><div class="beat-player">${pic(p)}<b>${E(name(p))}</b></div>${body}</section>`;
+  if (phase === 'wait') return [`${card('<h2>Ready when they are</h2><p class="fine">Check the TV shows their name. It needs your video added once, on that screen.</p>')}<div class="quiet-links">${link('vskip', 'Skip their turn')}</div>`, btn('vplay', 'Play the video', 'gold')];
+  if (phase === 'over') return [`${card(`<p class="lab">Rounds said on the beat</p>${stepper('vadjust', videoPoints(), ` / ${VIDEO_ROUNDS.length}`)}${videoDots(videoEnd())}<p class="fine">Judged one wrong? Change the number.</p>`)}<div class="quiet-links">${link('vretry', 'Replay this turn')}</div>`,
+    btn('vnext', next === undefined ? 'Show the results' : `Next: ${E(name(next))}`, 'gold')];
+  const t = videoAt(), r = videoRound(t), marked = missed.includes(r);
+  return [`${card(`<h2 aria-live="polite">${phase === 'count' ? `Starting in ${Math.min(3, Math.ceil(-t))}` : r < 0 ? 'Get ready' : `Level ${Math.floor(r / 5) + 1}, round ${r % 5 + 1}`}</h2>${videoDots(t)}<p class="vtally"><b>${videoPoints()}</b> on the beat ${hearts()}</p>`)}<div class="quiet-links">${missed.length ? link('vunmiss', 'Undo the last miss') : ''}${phase === 'count' ? link('vretry', 'Cancel') : link('vstop', 'End their turn now')}</div>`,
+    btn('vmiss', marked ? 'Marked as missed' : 'Missed this round', 'red vmiss', phase === 'play' && r >= 0 && !marked ? '' : 'disabled')];
+}
+function videoMe() {
+  const p = S.live.p, over = videoPhase() === 'over', mine = p === me;
+  return `<div class="card pass"><div class="big">${pic(p)}</div><p class="lab">${G[cur()].n}</p><h1>${over ? `${mine ? 'You' : E(name(p))} got ${videoPoints()} of ${VIDEO_ROUNDS.length}` : mine ? 'Your turn!' : `${E(name(p))} is playing`}</h1><p>${mine && !over ? 'Watch the TV and say each name as its photo lights up.' : 'Watch the TV.'}</p></div>`;
 }
 function olympicStage(s,host=false){
   const g=cur(),l=S.live,players=who(g);
+  if(s==='video')return host?videoHost():role==='tv'?videoTv():videoMe();
   if(s==='race'){
     const seconds=raceNow();
     const h=stageBox(`<p class="lab">${G[g].n}</p><h1>${seconds||'Go!'}</h1><p>${G[g].win}</p>${teamBoard(g)}`);
@@ -401,7 +497,7 @@ function olympicStage(s,host=false){
   }
   if(s==='review'){
     if(!host)return stageBox(`<h1>${G[g].n}</h1><p>The host is checking the scores.</p>`);
-    return [`<section class="card"><h2>Check scores</h2>${rows(g).map(r=>`<div class="line">${pic(r.p[0])}<span>${E(label(r))}</span>${stepper('adjustSpoken',val(g,r.k).n,g==='onbeat'?' / 8':` / ${val(g,r.k).of||5}`,`data-r="${r.k}"`)}</div>`).join('')}</section>`,btn('finish','Show the results','gold')];
+    return [`<section class="card"><h2>Check scores</h2>${rows(g).map(r=>`<div class="line">${pic(r.p[0])}<span>${E(label(r))}</span>${stepper('adjustSpoken',val(g,r.k).n,` / ${val(g,r.k).of||(g==='onbeat'?8:5)}`,`data-r="${r.k}"`)}</div>`).join('')}</section>`,btn('finish','Show the results','gold')];
   }
   if(s==='translate'){
     const {card,phrase,answer,marks}=l;
@@ -930,7 +1026,7 @@ const CONF = Array.from({ length: 70 }, (_, i) => `<i style="left:${(i * 37) % 1
 let gestured = false, tvAnyway = false;
 function tvUI() {
   if (innerWidth < innerHeight && innerWidth < 700 && !tvAnyway) return `<i class="yoke trim"></i><main class="screen" data-k="tvphone"><div class="card pass"><h1>This looks like a phone</h1><p>The TV screen is made for a TV, or a laptop plugged into one.</p>${btn('role', 'Join the game instead', 'gold', 'data-r="join"')}${btn('tvanyway', 'Show the TV screen anyway', 'soft')}</div></main>`;
-  const s = step(); return `<div id="tv" ${lookAttrs(screenLook(screenOf(s)))}><i class="sky"></i><div class="stage" id="stage" data-own-style="1"><div class="tvs" data-k="t-${['ready', 'play', 'score'].includes(s) ? 'game' : s}-${s === 'lobby' || s === 'final' ? '' : cur()}">${stageTv(s)}</div></div>${['lobby', 'wheel'].includes(s) ? '' : roundProgress()}<div class="tvx">${btn('full', 'Full screen', 'soft sm')}${btn('role', 'Exit', 'soft sm', 'data-r=""')}</div>${gestured || navigator.userActivation?.hasBeenActive ? '' : `<button class="sound-hint" data-a="sound">${ic('sound')} Tap or press any key for sound</button>`}</div>`; }
+  const s = step(); return `<div id="tv" ${lookAttrs(screenLook(screenOf(s)))}><i class="sky"></i><div class="stage" id="stage" data-own-style="1"><div class="tvs" data-k="t-${['ready', 'play', 'score'].includes(s) ? 'game' : s}-${s === 'lobby' || s === 'final' ? '' : cur()}">${stageTv(s)}</div></div>${['lobby', 'wheel', 'video'].includes(s) ? '' : roundProgress()}<div class="tvx">${videoMode() && GAMES.some(x => x.id === 'onbeat') ? btn('pickvideo', movie.src ? 'Change video' : 'Add video', 'soft sm') : ''}${btn('full', 'Full screen', 'soft sm')}${btn('role', 'Exit', 'soft sm', 'data-r=""')}</div>${gestured || navigator.userActivation?.hasBeenActive ? '' : `<button class="sound-hint" data-a="sound">${ic('sound')} Tap or press any key for sound</button>`}</div>`; }
 function stageTv(s) {
   const g = cur(), x = G[g], many = P.length > 8 ? 'many' : '';
   if (s === 'lobby') return `<div class="lob"><i class="yoke"></i><div class="sign">${signContents(titleForTV())}</div><div class="ticket"><div class="qr">${qr()}</div><h2>Scan to join</h2></div><div class="crowd shelf ${P.length > 8 ? 'many' : ''}">${P.map((i, k) => `<span data-k="c${i}" style="--k:${k}" class="${role === 'tv' && (entering?.i === i || waiting.includes(i)) ? 'wait' : ''}">${pic(i)}<b>${E(name(i))}</b></span>`).join('') || '<p>Who’s in first?</p>'}</div>${mochi(tvLook().c === 'snow')}${role === 'tv' && entering ? `<div class="entrance" data-k="en${entering.i}"><i class="yoke"></i>${pic(entering.i)}<h2>${E(name(entering.i))}</h2><p>is in!</p></div>` : ''}</div>`;
@@ -963,7 +1059,7 @@ function briefTv(g) {
   return `<div class="brief ${x.how.length > 110 || x.n.length > 18 ? 'long' : x.how.length < 96 ? 'short' : ''} ${square ? 'square' : 'wide'} ${drawn ? 'drawn' : ''} ${drawn && boards && res(g).teams.every(t => t.length < 5) ? 'few' : ''}">
     <section class="brief-info"><div class="brief-meta"><p>${progress()}</p>${roundDetails(g)}</div><h1 style="--w:${w}">${x.n}</h1>
       ${steps.length > 1 ? `<ol class="brief-how">${steps.map(t => `<li>${t}</li>`).join('')}</ol>` : `<p class="brief-how">${x.how}</p>`}
-      <p class="brief-win">${ic('cup')}<span>${winText(g)}</span></p></section>
+      <p class="brief-win">${ic('cup')}<span>${winText(g)}</span></p>${g === 'onbeat' && videoMode() ? videoReady() : ''}</section>
     <div class="brief-art">${x.k === WHEEL ? `<div class="wheelcam still">${wheelDisc()}</div>` : frame(g)}</div>
     <section class="brief-who"><h2>${teams ? 'Teams' : 'Playing'}</h2>${list || '<p>Drawing teams…</p>'}</section>
     <section class="brief-join">${qr()}<p><b>Scan to join</b>Late players welcome</p></section>
@@ -1077,7 +1173,8 @@ function draw() {
   morph($('app'), tpl.content); paintPortraits(); document.body.className = `r-${role || 'none'}${sheet && !mainTab() ? ' over' : ''}${document.body.classList.contains('idle') ? ' idle' : ''}`;
   const look = tvLook(); document.body.dataset.photo = PHOTOS.includes(look.b) ? look.b : ''; document.body.dataset.glow = role === 'join' && !joined() ? 'off' : look.g;
   document.documentElement.classList.toggle('deep', !role); document.querySelector('meta[name=theme-color]').content = role ? '#0b3b33' : '#07130f';
-  for (const v of document.querySelectorAll('video')) if (v.paused) { v.muted = true; v.play().catch(() => {}); }
+  for (const v of document.querySelectorAll('video:not(#movie)')) if (v.paused) { v.muted = true; v.play().catch(() => {}); }
+  if (role === 'tv') { recallMovie(); const box = document.querySelector('#tv .vbox'); if (box && movie.parentNode !== box) box.append(movie); }
   const k = document.querySelector('main')?.dataset.k || ''; if (k !== stageKey) { stageKey = k; scrollTo(0, 0); }
   net.screen = role === 'tv' ? 'tv' : ''; keepAwake(); fit(); tick(); paint(); rattle();
 }
@@ -1098,7 +1195,7 @@ const loud = () => role === 'tv' || role === 'host';
 let sigNow = '', lateFor = -1;
 const lap = s => { const m = Math.floor(s / 60); return m ? `${m}:${(s % 60).toFixed(1).padStart(4, '0')}` : s.toFixed(1); };
 function tick() {
-  if (!open) return; const s = step(), c = clk(), w = s === 'wheel' ? wheelOn() : null, z = s === 'quiz' ? quizOn() : null, now = [s, cur(), s==='beat' && beatNow(), s==='race' && raceNow(), w && spinning(w), w && landing(w), w?.n, z && [z.num, z.open, reading(z), late(z)]].join();
+  if (!open) return; syncMovie(); const s = step(), c = clk(), w = s === 'wheel' ? wheelOn() : null, z = s === 'quiz' ? quizOn() : null, now = [s, cur(), s==='beat' && beatNow(), s==='video' && [videoPhase(), videoPhase()==='count' && Math.ceil(-videoAt()), videoRound(videoAt() ?? 0), videoPoints()], s==='race' && raceNow(), w && spinning(w), w && landing(w), w?.n, z && [z.num, z.open, reading(z), late(z)]].join();
   if (now !== sigNow) { const was = sigNow; sigNow = now; if (was) { moment(s, w, z); draw(); return; } }
   if (s === 'duelReady' && $('cup-count')) $('cup-count').textContent = String(Math.max(1,Math.min(3,Math.ceil((S.live.goAt-srv())/1000))));
   if (c && (s === 'play' || s === 'ready')) {
@@ -1227,7 +1324,25 @@ const ACT = {
     if(gone.vi||gone.en)toast('Phrase deleted',()=>{if(sheet?.pairs===list)list.splice(i,0,gone);});
   },
   tempo(d){live({interval:+d.i});draw();},
-  firstBeat(){playBeat(0,{});},
+  firstBeat(){if(videoMode())videoTurn(who(cur())[0],{});else playBeat(0,{});},
+  vmode(d){put('setup',{...S.setup,beatvideo:d.i==='1'});draw();},
+  vlives(d){put('setup',{...S.setup,lives:+d.i});draw();},
+  pickvideo(){movie.load();picker.click();},
+  moviego(){movieStuck=false;syncMovie();draw();},
+  vplay(){if(step()==='video'&&videoPhase()==='wait'){live({goAt:srv()+READY});draw();}},
+  vmiss(){
+    if(step()!=='video'||videoPhase()!=='play')return;
+    const t=videoAt(),r=videoRound(t),missed=S.live.missed||[];
+    if(r<0||missed.includes(r))return;
+    const next=[...missed,r];
+    live({missed:next,stop:maxMisses()&&next.length>=maxMisses()?t:null});draw();
+  },
+  vunmiss(){if(step()==='video'&&videoPhase()==='play'){live({missed:(S.live.missed||[]).slice(0,-1)});draw();}},
+  vstop(){if(step()==='video'&&videoPhase()==='play'){live({stop:videoAt()});draw();}},
+  vretry(){if(step()==='video')videoTurn(S.live.p,S.live.counts);},
+  vadjust(d){if(step()==='video'&&videoPhase()==='over'){live({count:Math.max(0,Math.min(VIDEO_ROUNDS.length,videoPoints()+ +d.d))});draw();}},
+  vnext(){if(step()==='video'&&videoPhase()==='over')videoDone(videoPoints());},
+  vskip(){if(step()==='video'&&videoPhase()==='wait')videoDone(0);},
   beatRetry(){playBeat(S.live.turn,S.live.counts,S.live.cards);},
   beatMark(d){if(step()==='beat'&&beatNow()===8){live({count:+d.i});draw();}},
   beatNext(){
@@ -1240,7 +1355,7 @@ const ACT = {
   raceWin(d){if(step()==='race'&&!raceNow())showOlympic({t0:{place:+d.i===0?1:2},t1:{place:+d.i===1?1:2}});},
   adjustSpoken(d){
     const g=cur(),v=val(g,d.r),n=v.n + Number(d.d);
-    if(step()==='review'&&score(g,{n})!==null&&(g!=='vietnamese'||n<=(v.of||5))){change(g,o=>{o.v[d.r]={...v,n};});draw();}
+    if(step()==='review'&&score(g,{n})!==null&&n<=(v.of||(g==='onbeat'?8:5))){change(g,o=>{o.v[d.r]={...v,n};});draw();}
   },
 
   cupDraw() {

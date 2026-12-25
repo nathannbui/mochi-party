@@ -6,6 +6,13 @@ export const MATCH_CHOICES = [0, 1, 2, 3, 5]; // a unique five-item permutation 
 export const RACES = new Set(['icefish','relay']);
 export const DUELS = new Set(['crush','plow']);
 export const MAX_PHRASES = 50; // Vietnamese phrases in one game
+// Say the Word on Beat with a video: the second each round's highlight starts, and how long it lasts
+export const VIDEO_SECONDS = 93.43, VIDEO_SWEEP = 78 / 30;
+export const VIDEO_ROUNDS = [191, 348, 505, 662, 821, 1135, 1292, 1449, 1606, 1765, 2081, 2238, 2395, 2552, 2711].map(f => f / 30);
+// the round being said at second t (a late tap still counts while the next one loads); -1 before the first
+export const videoRound = t => VIDEO_ROUNDS.filter(at => at <= t).length - 1;
+// rounds said on the beat by second t
+export const videoScore = (missed, t) => VIDEO_ROUNDS.filter((at, r) => at + VIDEO_SWEEP <= t && !missed.includes(r)).length;
 export const DICE_GAMES = new Set(['mitten']); // the host can swap real dice for on-screen ones
 export const HOST_SCORED = new Set([...RACES,...DUELS,'vietnamese','onbeat','quiz','mitten']);
 export const DUO = new Set([...RACES,'toss', 'candy', 'pants', 'hum']);
@@ -74,7 +81,7 @@ export function scoreValue(game, v) {
   if (!v) return null;
   if (v.give) return -1e9;
   if (RACES.has(game)) return integer(v.place,1,2) ? -v.place : null;
-  if (game==='onbeat' || game==='vietnamese') return integer(v.n,0,game==='onbeat'?8:MAX_PHRASES) ? v.n : null;
+  if (game==='onbeat' || game==='vietnamese') return integer(v.n,0,game==='onbeat'?VIDEO_ROUNDS.length:MAX_PHRASES) ? v.n : null;
   if (DUELS.has(game)) return integer(v.place, 1, MAX_PLAYERS) ? -v.place : null;
   if (game === 'march') {
     const inches = distanceInches(v);

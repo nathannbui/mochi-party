@@ -566,3 +566,18 @@ a.link{text-align:center;color:var(--ink2)}
   /* the order stays in view while you go through the library */
   .game-cols>.lineup-pane{position:sticky;top:56px;max-height:calc(117.65dvh - 76px);overflow:auto}
 }
+
+/* ---------- the beat game with your own video */
+.vdots{display:flex;justify-content:center;flex-wrap:wrap;gap:6px}
+.vdots i{width:13px;height:13px;border-radius:50%;background:#8884;box-shadow:inset 0 0 0 1.5px #8887}
+.vdots i:nth-child(5n):not(:last-child){margin-right:8px}
+.vdots i.got{background:#2fbf71;box-shadow:none}
+.vdots i.miss{background:#d92d49;box-shadow:none}
+.lives{display:inline-flex;gap:4px;font-style:normal;color:#e0334f}
+.lives i{font-style:normal}
+.lives i.gone{opacity:.25}
+.vtally{display:flex;align-items:center;justify-content:center;gap:8px}
+.vtally b{font:400 30px/1 var(--d)}
+.vtally .lives{margin-left:10px;font-size:22px}
+.steps-three.halves{grid-template-columns:1fr 1fr}
+.dock .btn.vmiss{min-height:84px;font-size:24px}

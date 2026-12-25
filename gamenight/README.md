@@ -35,6 +35,16 @@ The host tabs stay visible throughout the night. Use **Tonight** to see what is 
 
 Open **Games → Library → Olympics** to choose games individually or add the collection. Adding the collection keeps the existing order and skips duplicates. It includes Test Your Vietnamese, Say the Word on Beat!, Fortune Wheel, Brr! I’m Shivering!, Ice Fishing, Candy Cane/Cup Relay, Snow Plow and Do You Want to Build a Snowman? Add, edit or delete the Vietnamese phrases (up to 50) in **Settings → Vietnamese phrases** before the round.
 
+## Say the Word on Beat with your own video
+
+On the game’s rules screen, choose **Your video** (the default) or **Word cards**. For the video:
+
+1. On the TV screen, tap **Add video** and pick the video file. It stays in that browser and is never uploaded, so family photos stay off the website and out of this repository. Add it again on a different TV device.
+2. Players take turns. The host taps **Play the video**, then **Missed this round** each time the player slips. The app knows which round is playing from the video’s clock.
+3. A turn ends on the last miss (1, 3 or no limit) or at the end of the video. The score is the number of rounds said on the beat, out of 15.
+
+The round timings are set for the 1 minute 33 second “Say the Word on Beat” template (`VIDEO_ROUNDS` in `rules.mjs`). A video of another length is refused.
+
 ## Fortune Wheel
 
 Before the wheel starts, the host chooses **Solo**, **2 teams**, **3 teams** or **4 teams**. A team shares its turns, its money and the points, and anyone on it can spin, pick a letter or solve. To swap two people, tap one and then the other.

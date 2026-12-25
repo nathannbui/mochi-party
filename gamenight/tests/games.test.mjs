@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {originalLook} from '../avatars.mjs';
 import {useMemory} from '../dev/memory.mjs';
-import {GAMES,rankRows,cupBracket,beatIndex,drawTwoTeams,validateScore} from '../rules.mjs';
+import {GAMES,rankRows,cupBracket,beatIndex,drawTwoTeams,validateScore,VIDEO_SECONDS,VIDEO_ROUNDS,videoRound,videoScore} from '../rules.mjs';
 useMemory();
 const {default:handler,BANK}=await import('../api/state.mjs');
 async function api(body,pin=''){
@@ -170,4 +170,18 @@ test('The quiz asks your questions first, then built-in ones; the host can pick 
   q=await next(1);assert.equal(q.l,1);
   q=await next(2,{level:3});assert.equal(q.l,3);assert.equal(q.total,3+19);
   q=await next(3);assert.equal(q.l,3);assert.equal(q.lv,3);
+});
+
+test('the video game follows the rounds: a miss lands on the round playing, and finished rounds count',()=>{
+  assert.equal(VIDEO_ROUNDS.length,15);
+  assert.equal(videoRound(0),-1);
+  assert.equal(videoRound(VIDEO_ROUNDS[0]),0);
+  assert.equal(videoRound(VIDEO_ROUNDS[1]-.1),0);   // a late tap still belongs to the round just said
+  assert.equal(videoRound(VIDEO_SECONDS),14);
+  assert.equal(videoScore([],0),0);
+  assert.equal(videoScore([],VIDEO_SECONDS),15);
+  assert.equal(videoScore([0,4,9],VIDEO_SECONDS),12);
+  assert.equal(videoScore([2],VIDEO_ROUNDS[2]+1),2);   // out on round 3: two said
+  assert.equal(videoScore([],VIDEO_ROUNDS[5]+1),5);    // round 6 is still going
+  assert.deepEqual(rankRows('onbeat',[9,15,0].map(n=>({v:{n,of:15}}))).map(r=>[r.v.n,r.pts]),[[15,5],[9,3],[0,1]]);
 });
