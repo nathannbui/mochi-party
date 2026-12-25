@@ -1,9 +1,9 @@
 // Mochi Party. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig, DICE_GAMES, VIDEO_SECONDS, VIDEO_SWEEP, VIDEO_ROUNDS, videoRound, videoScore, DEMO_SECONDS, demoAt } from './rules.mjs?v=20261225-69';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-69';
-import { paintPortraits } from './portraits.mjs?v=20261225-69';
-import { unlock, tidyCode } from './lock.mjs?v=20261225-69';
+import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig, DICE_GAMES, VIDEO_SECONDS, VIDEO_SWEEP, VIDEO_ROUNDS, videoRound, videoScore, DEMO_SECONDS, demoAt } from './rules.mjs?v=20261225-70';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-70';
+import { paintPortraits } from './portraits.mjs?v=20261225-70';
+import { unlock, tidyCode } from './lock.mjs?v=20261225-70';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -445,7 +445,6 @@ const picker = Object.assign(document.createElement('input'), { type: 'file', ac
 document.body.append(picker);
 picker.addEventListener('change', () => {
   const file = picker.files[0]; picker.value = ''; if (!file) return;
-  locker.close();
   // only this video's rounds line up with the scoring, so check its length first
   const probe = document.createElement('video'), url = URL.createObjectURL(file), done = msg => { URL.revokeObjectURL(url); if (msg) toast(msg); };
   probe.preload = 'metadata';
@@ -502,7 +501,7 @@ let tvDemo = null, demoSkipped = 0, demoFrame = 0;
 // the demo that is running, started from the host's phone or on the TV itself
 function demoNow() {
   if (step() !== 'intro' || cur() !== 'onbeat') return null;
-  return [S.live?.demo, tvDemo].filter(d => d && d.at !== demoSkipped && srv() - d.at < DEMO_SECONDS * 1000).sort((a, b) => b.at - a.at)[0] || null;
+  return [S.live?.demo, tvDemo].filter(d => d && d.at > demoSkipped && srv() - d.at < DEMO_SECONDS * 1000).sort((a, b) => b.at - a.at)[0] || null;
 }
 const newDemo = wait => ({ at: Math.round(srv()) + wait, seed: Math.floor(Math.random() * 1e6) });
 // two names, one board in tidy rows and one mixed up: the same every time for one seed
@@ -514,7 +513,7 @@ function demoDeal(seed) {
   if (mixed.join() === tidy.join()) mixed.reverse();
   return { pair: [DEMO_CAST[a], DEMO_CAST[b]], boards: [tidy, mixed] };
 }
-const demoLast = () => !videoMode() ? 'Say the most words on the beat to win.' : `Every round you say on the beat is a point.${maxMisses() ? ` ${maxMisses() === 1 ? 'One miss' : `${maxMisses()} misses`} and your turn ends.` : ''}`;
+const demoLast = () => !videoMode() ? 'Say the most words on the beat to win.' : `Every round you say on the beat counts.${maxMisses() ? ` ${maxMisses() === 1 ? 'One miss' : `${maxMisses()} misses`} and your turn ends.` : ''}`;
 function demoStage(d) {
   const { pair, boards } = demoDeal(d.seed);
   const tile = k => `<figure class="demo-tile"><i style="background-position:${pair[k][0] % 4 * 100 / 3}% ${Math.floor(pair[k][0] / 4) * 100 / 3}%"></i><figcaption>${pair[k][1]}</figcaption></figure>`;
@@ -1410,11 +1409,11 @@ const ACT = {
   firstBeat(){if(videoMode())videoTurn(who(cur())[0],{});else playBeat(0,{});},
   vmode(d){put('setup',{...S.setup,beatvideo:d.i==='1'});draw();},
   vlives(d){put('setup',{...S.setup,lives:+d.i});draw();},
-  pickvideo(){movie.load();picker.click();},
+  pickvideo(){locker.close();movie.load();picker.click();},
   playdemo(){live({demo:newDemo(1200)});draw();},
   stopdemo(){live({demo:null});draw();},
   tvdemo(){tvDemo=newDemo(200);draw();},
-  skipdemo(){demoSkipped=demoNow()?.at||0;draw();},
+  skipdemo(){demoSkipped=Math.max(S.live?.demo?.at||0,tvDemo?.at||0);draw();},
   unlockvideo(){locker.querySelector('.oops').textContent='';locker.showModal();locker.querySelector('input').focus();},
   shutlocker(){locker.close();},
   moviego(){movieStuck=false;syncMovie();draw();},
