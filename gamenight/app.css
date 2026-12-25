@@ -36,8 +36,7 @@ html:has(body[data-glow=on]),html:has(body:not([data-photo=''])[data-photo]){bac
 body[data-glow=on]::before{background:linear-gradient(var(--pine),#0b3b3300 16%,#0b3b3300 80%,var(--pine)),url(k/stitch.svg),radial-gradient(85% 48% at 100% 4%,#8a1730,#8a173000),radial-gradient(80% 44% at 0 96%,#1c7a62,#1c7a6200),var(--pine)}
 body[data-photo=tree]{--photo:url(bg/tree.webp)}body[data-photo=cabin]{--photo:url(bg/cabin.webp)}body[data-photo=table]{--photo:url(bg/table.webp)}body[data-photo=snow]{--photo:url(bg/snow.webp)}
 body:not([data-photo=''])[data-photo]::before{background:linear-gradient(var(--pine),#0b3b33a8 16%,#0b3b33a8 80%,var(--pine)),var(--photo) 78% 50%/cover}
-.mochi{--w:148px;position:relative;width:var(--w);margin:26px auto 10px}.mochi img{display:block;width:100%;height:auto}
-.mochi span{position:absolute;right:0;bottom:61%;font-size:calc(var(--w)*.076);font-weight:700;line-height:1;white-space:nowrap}   /* sits in the logo's own gap, above "ochi" */
+.mochi{--w:148px;width:var(--w);margin:26px auto 10px}.mochi img{display:block;width:100%;height:auto}   /* “Powered by” is part of the picture, so it can’t grow or move onto the mascot */
 body{margin:0;min-height:117.65dvh;color:var(--wool);font:500 17px/1.5 var(--b);-webkit-tap-highlight-color:transparent;overflow-x:clip;-webkit-font-smoothing:antialiased}
 /* Phones and the host show everything at 85%. The TV fits itself to its screen. Sizes in vw and vh, and the widths in @media, are already set for 85%. */
 body:not(.r-tv){zoom:.85}
