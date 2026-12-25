@@ -231,9 +231,79 @@ const QUESTIONS = [
   { t: 'What language is “Feliz Navidad”?', a: ['Spanish', 'Italian', 'French', 'Portuguese'] },
   { t: 'How do you say Merry Christmas in Vietnamese?', a: ['Giáng Sinh vui vẻ', 'Chúc mừng năm mới', 'Chúc ngủ ngon', 'Cảm ơn'] },
 ];
+// Built-in harder questions: medium, hard, very hard. Each is the question, the right answer, three wrong ones.
+const LEVELS = [
+  [ // medium
+    ['In “A Christmas Carol”, what is Scrooge’s first name?', 'Ebenezer', 'Ezekiel', 'Elijah', 'Nathaniel'],
+    ['What is the Grinch’s dog called?', 'Max', 'Rex', 'Buddy', 'Rusty'],
+    ['Which reindeer’s name is the German word for thunder?', 'Donner', 'Blitzen', 'Vixen', 'Comet'],
+    ['In “The Polar Express”, what gift does the boy ask Santa for?', 'A sleigh bell', 'A toy train', 'A snow globe', 'A pair of skates'],
+    ['In “It’s a Wonderful Life”, what happens every time a bell rings?', 'An angel gets its wings', 'A wish comes true', 'It starts to snow', 'A star falls'],
+    ['Who is the Pumpkin King in “The Nightmare Before Christmas”?', 'Jack Skellington', 'Oogie Boogie', 'Jack Frost', 'Victor Frankenstein'],
+    ['Which Christmas plant with red leaves comes from Mexico?', 'Poinsettia', 'Holly', 'Amaryllis', 'Mistletoe'],
+    ['What color are mistletoe berries?', 'White', 'Red', 'Black', 'Orange'],
+    ['In “The Twelve Days of Christmas”, how many pipers are piping?', 'Eleven', 'Nine', 'Ten', 'Twelve'],
+    ['In which country is KFC a famous Christmas dinner?', 'Japan', 'South Korea', 'Australia', 'The Philippines'],
+    ['Which drink company’s ads helped make Santa’s red suit famous?', 'Coca-Cola', 'Pepsi', 'Dr Pepper', 'Canada Dry'],
+    ['In “Elf”, which of these is one of the elves’ four main food groups?', 'Syrup', 'Gingerbread', 'Marshmallows', 'Chocolate'],
+    ['In “The Muppet Christmas Carol”, who plays Bob Cratchit?', 'Kermit the Frog', 'Gonzo', 'Fozzie Bear', 'Rizzo the Rat'],
+    ['In “Home Alone”, how old is Kevin?', '8', '6', '7', '10'],
+    ['Which country sends London its Trafalgar Square tree each year?', 'Norway', 'Sweden', 'Finland', 'Canada'],
+    ['What was the name of Scrooge’s dead business partner?', 'Jacob Marley', 'Bob Cratchit', 'Mr. Fezziwig', 'Tiny Tim'],
+    ['In “A Christmas Story”, what does Ralphie want for Christmas?', 'A BB gun', 'A bicycle', 'A puppy', 'A train set'],
+    ['Saint Nicholas was a bishop in what is now which country?', 'Turkey', 'Greece', 'Italy', 'The Netherlands'],
+    ['Which tall, sweet Italian bread is eaten at Christmas?', 'Panettone', 'Stollen', 'Babka', 'Brioche'],
+    ['In which month is Epiphany, when many remember the wise men?', 'January', 'December', 'February', 'March'],
+  ], [ // hard
+    ['In what year was “A Christmas Carol” first published?', '1843', '1823', '1867', '1901'],
+    ['Which store first published the story of Rudolph?', 'Montgomery Ward', 'Sears', 'Macy’s', 'Woolworth’s'],
+    ['Who wrote the music for “Silent Night”?', 'Franz Gruber', 'Joseph Mohr', 'Franz Schubert', 'Johann Strauss'],
+    ['In “Elf”, which department store does Buddy work in?', 'Gimbels', 'Macy’s', 'Bloomingdale’s', 'Sears'],
+    ['Whose feast day is December 26?', 'Saint Stephen', 'Saint John', 'Saint Nicholas', 'Saint Lucy'],
+    ['According to Guinness, what is the best-selling single of all time?', '“White Christmas”', '“Last Christmas”', '“Jingle Bell Rock”', '“All I Want for Christmas Is You”'],
+    ['In 1965, which song did astronauts play in space on a harmonica?', '“Jingle Bells”', '“Silent Night”', '“White Christmas”', '“Deck the Halls”'],
+    ['How many Yule Lads visit children in Iceland?', '13', '7', '9', '12'],
+    ['In Alpine folklore, which horned creature punishes naughty children?', 'Krampus', 'Belsnickel', 'Knecht Ruprecht', 'Jack Frost'],
+    ['Who helped make Christmas trees popular in Britain?', 'Prince Albert', 'Charles Dickens', 'King George V', 'Oliver Cromwell'],
+    ['In “It’s a Wonderful Life”, what is George Bailey’s hometown?', 'Bedford Falls', 'Cedar Falls', 'Mayberry', 'Stars Hollow'],
+    ['What is the name of the skyscraper in “Die Hard”?', 'Nakatomi Plaza', 'Sears Tower', 'Stark Tower', 'Wayne Tower'],
+    ['Which land did Good King Wenceslas rule?', 'Bohemia', 'Bavaria', 'Norway', 'Poland'],
+    ['In what year did “A Charlie Brown Christmas” first air?', '1965', '1959', '1971', '1976'],
+    ['What is the top prize in Spain’s big Christmas lottery called?', 'El Gordo', 'El Grande', 'El Niño', 'La Suerte'],
+    ['In Italy, who brings children gifts on the eve of Epiphany?', 'La Befana', 'La Strega', 'La Nonna', 'Santa Lucia'],
+    ['In the Philippines, what are star-shaped Christmas lanterns called?', 'Parol', 'Bibingka', 'Simbang Gabi', 'Noche Buena'],
+    ['What does the “X” in “Xmas” stand for?', 'The Greek letter that starts “Christ”', 'The Roman number ten', 'A kiss', 'A cross on a map'],
+    ['In which city did “The Nutcracker” ballet premiere?', 'Saint Petersburg', 'Moscow', 'Vienna', 'Paris'],
+    ['Which Gospel tells the story of the wise men?', 'Matthew', 'Mark', 'Luke', 'John'],
+  ], [ // very hard
+    ['In “The Twelve Days of Christmas”, how many gifts are given in total?', '364', '78', '144', '365'],
+    ['According to the Bible, how many wise men visited Jesus?', 'It doesn’t say', 'Two', 'Three', 'Twelve'],
+    ['Who wrote “Jingle Bells”?', 'James Lord Pierpont', 'Stephen Foster', 'Irving Berlin', 'John Philip Sousa'],
+    ['What was “Jingle Bells” first called?', '“One Horse Open Sleigh”', '“Sleigh Ride”', '“Dashing Through the Snow”', '“Winter Bells”'],
+    ['Who designed the first commercial Christmas card, in 1843?', 'John Callcott Horsley', 'Henry Cole', 'George Cruikshank', 'John Leech'],
+    ['Who is credited with inventing the Christmas cracker?', 'Tom Smith', 'Joseph Fry', 'John Cadbury', 'William Lever'],
+    ['Who first put electric lights on a Christmas tree, in 1882?', 'Edward H. Johnson', 'Thomas Edison', 'Nikola Tesla', 'George Westinghouse'],
+    ['In the 1823 printing of “A Visit from St. Nicholas”, what is Donner called?', 'Dunder', 'Donder', 'Dander', 'Thunder'],
+    ['Which other name did Rudolph’s creator seriously consider?', 'Reginald', 'Randolph', 'Rupert', 'Ronald'],
+    ['What is the gangster movie that Kevin watches in “Home Alone”?', '“Angels with Filthy Souls”', '“Angels with Dirty Faces”', '“Filthy Animals”', '“Keep the Change”'],
+    ['In Sweden, what do many families watch at 3 p.m. on Christmas Eve?', 'Donald Duck cartoons', 'The Sound of Music', 'Mr. Bean', 'Tom and Jerry'],
+    ['In Ukraine, which decoration on a Christmas tree brings good luck?', 'A spider web', 'A tiny shoe', 'A paper fish', 'A little key'],
+    ['In Caracas, what is the traditional way to go to early Christmas Mass?', 'On roller skates', 'On bicycles', 'In horse carts', 'By canoe'],
+    ['Which Apollo crew read from Genesis on Christmas Eve 1968?', 'Apollo 8', 'Apollo 7', 'Apollo 10', 'Apollo 11'],
+    ['What was Christmas tinsel first made from?', 'Real silver', 'Aluminum foil', 'Spun glass', 'Dyed straw'],
+    ['Who effectively banned Christmas in England in the 1600s?', 'The Puritans', 'The Romans', 'The Tudors', 'The Victorians'],
+    ['Which instrument gives the Sugar Plum Fairy’s dance its bell-like sound?', 'Celesta', 'Glockenspiel', 'Harpsichord', 'Xylophone'],
+    ['Which country has a Christmas Eve “book flood” of gifted books?', 'Iceland', 'Norway', 'Finland', 'Denmark'],
+    ['In Mexico, what are the nine nights of Christmas processions called?', 'Las Posadas', 'Noche Buena', 'Los Reyes', 'Las Piñatas'],
+    ['In what year was the British royal Christmas message first televised?', '1957', '1932', '1953', '1969'],
+  ],
+];
+// two of each level in turn, so even a short game gets harder as it goes
+export const BANK = Array.from({ length: Math.ceil(Math.max(...LEVELS.map(l => l.length)) / 2) }, (_, r) => LEVELS.flatMap((list, l) => list.slice(r * 2, r * 2 + 2).map(([t, ...a]) => ({ t, a, l: l + 1 })))).flat();
 const READ_MS = 3500, GRACE = 700; // time to read before the answers show; slack for slow phones
 const quizKey = (q, i) => `a:${q.id}:${q.num}:${i}`;
-const askable = all => { const l = all.questions ? parse(all.questions) : QUESTIONS; return l.filter((q, i) => l.findIndex(x => x.t === q.t) === i); };
+// level 0 is the mix: the family's own list first, then the built-in ones. 1 to 3 is one level of built-in ones only.
+const askable = (all, level) => { const l = level ? BANK.filter(q => q.l === level) : [...(all.questions ? parse(all.questions) : QUESTIONS), ...BANK]; return l.filter((q, i) => l.findIndex(x => x.t === q.t) === i); };
 // everything is worked out from the saved answers, so many people can answer at the same moment
 function quizNow(all, now) {
   const q = parse(all['q:state']); if (!q) return null;
@@ -244,8 +314,8 @@ function quizNow(all, now) {
     const [a, id, n, i] = k.split(':'); if (a !== 'a' || id !== q.id || (open && +n === q.num)) continue;
     const x = parse(v); if (x.c === q.keys[n - 1]) { tally[i] ??= { n: 0, ms: 0 }; tally[i].n++; tally[i].ms += x.ms; }
   }
-  const more = askable(all).filter(x => !q.used.includes(x.t)).length;
-  return { id: q.id, num: q.num, total: q.num + more, more, sec: q.sec, at: q.at, t: q.t, a: q.a, open, picked: Object.keys(picks).map(Number), tally, ...(open ? {} : { right: q.keys[q.num - 1], picks }) };
+  const more = askable(all, q.lv).filter(x => !q.used.includes(x.t)).length;
+  return { id: q.id, num: q.num, total: q.num + more, more, lv: q.lv || 0, l: q.l, sec: q.sec, at: q.at, t: q.t, a: q.a, open, picked: Object.keys(picks).map(Number), tally, ...(open ? {} : { right: q.keys[q.num - 1], picks }) };
 }
 async function answer(i, m) {
   const all = await readAll(), now = Date.now(), q = quizNow(all, now);
@@ -263,12 +333,12 @@ const runQuiz = m => locked(async () => {
   if (typeof m.id !== 'string' || !m.id) return { error: 'Bad quiz data' };
   if (same && old.num !== m.num) return {}; // a second tap on Next
   if (same && view.open) return { error: 'This question is still open.' };
-  const who = here({ names: [], off: [], ...parse(all.players) }), used = same ? old.used : [], x = askable(all).find(q => !used.includes(q.t));
+  const who = here({ names: [], off: [], ...parse(all.players) }), used = same ? old.used : [], lv = [0, 1, 2, 3].includes(m.level) ? m.level : (same && old.lv) || 0, x = askable(all, lv).find(q => !used.includes(q.t));
   if (!who.length) return { error: 'Add players first.' };
   if (!x) return { error: 'No questions left. Add one first.' };
   if (!same) { const stale = Object.keys(all).filter(k => k.startsWith('a:')); if (stale.length) await redis('HDEL', key(), ...stale); }
   const a = [...x.a]; for (let i = a.length - 1; i > 0; i--) { const j = randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
-  await redis('HSET', key(), 'q:state', JSON.stringify({ id: m.id, num: used.length + 1, sec: Math.min(120, Math.max(10, +m.sec || 20)), at: now + READ_MS, who, t: x.t, a, used: [...used, x.t], keys: [...(same ? old.keys : []), a.indexOf(x.a[0])] }));
+  await redis('HSET', key(), 'q:state', JSON.stringify({ id: m.id, num: used.length + 1, sec: Math.min(120, Math.max(10, +m.sec || 20)), at: now + READ_MS, who, t: x.t, a, l: x.l, lv, used: [...used, x.t], keys: [...(same ? old.keys : []), a.indexOf(x.a[0])] }));
   return {};
 });
 const line = (s, n) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, n);

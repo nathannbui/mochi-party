@@ -5,7 +5,7 @@ import {originalLook} from '../avatars.mjs';
 import {useMemory} from '../dev/memory.mjs';
 import {GAMES,rankRows,cupBracket,beatIndex,drawTwoTeams,validateScore} from '../rules.mjs';
 useMemory();
-const {default:handler}=await import('../api/state.mjs');
+const {default:handler,BANK}=await import('../api/state.mjs');
 async function api(body,pin=''){
   let code=200,data;
   await handler({method:body?'POST':'GET',body,url:'/api/state',headers:{'x-pin':pin}},{
@@ -151,4 +151,23 @@ test('Fortune Wheel teams share a turn, their money and the points',async()=>{
   w=await now();assert.deepEqual(w.out,[1]);assert.equal(w.turn,0);
   const R=rankRows('wheel',[{k:'t0',p:ids.slice(0,2),v:{n:0}},{k:'t1',p:[ids[3]],v:{n:500}}]);
   assert.deepEqual(R.map(r=>[r.k,r.pts]),[['t1',5],['t0',1]]);
+});
+test('Built-in quiz questions: 20 per level, four different answers, short enough for the screens',()=>{
+  assert.deepEqual([1,2,3].map(l=>BANK.filter(q=>q.l===l).length),[20,20,20]);
+  assert.equal(new Set(BANK.map(q=>q.t)).size,60);
+  for(const q of BANK){assert.equal(new Set(q.a).size,4,q.t);assert(q.t.length<=120&&q.a.every(a=>a&&a.length<=40),q.t);}
+  assert.deepEqual(BANK.slice(0,8).map(q=>q.l),[1,1,2,2,3,3,1,1]);
+});
+test('The quiz asks your questions first, then built-in ones; the host can pick one level',async()=>{
+  await host({event:{save:{n:'Quiz night',d:'2099-10-01'}}});
+  await host({event:{open:(await api()).data.events.find(e=>e.n==='Quiz night').id}});
+  await player(70,{i:undefined,join:{name:'Quizzer'}});
+  await host({questions:[{t:'Who burned the cookies?',a:['Dad','Mom']}]});
+  await host({id:'live',data:{g:'quiz',step:'play'}});
+  const next=async(num,more={})=>{if(num)await host({quiz:{id:'z1',shut:1,num}});assert.equal((await host({quiz:{id:'z1',next:1,num,...more}})).code,200);return (await api()).data.quiz};
+  let q=await next();
+  assert.equal(q.t,'Who burned the cookies?');assert.equal(q.total,61);assert.equal(q.l,undefined);
+  q=await next(1);assert.equal(q.l,1);
+  q=await next(2,{level:3});assert.equal(q.l,3);assert.equal(q.total,3+19);
+  q=await next(3);assert.equal(q.l,3);assert.equal(q.lv,3);
 });

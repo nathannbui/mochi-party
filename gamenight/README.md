@@ -44,7 +44,7 @@ Phones never receive the hidden phrase. The starter phrases are in api/state.mjs
 ## Christmas Quiz
 
 Add it from **Games → Library**. Write your own questions in **Settings → Quiz questions**: a question, the right answer and one to three wrong ones.
-Your newest questions are asked first. Phones never receive the right answer until the question closes.
+Your newest questions are asked first. It also has 60 built-in questions (20 medium, 20 hard, 20 very hard). Before starting, the host picks **Mix** (yours first, then built-in ones: two medium, two hard, two very hard, and again) or one level. Phones never receive the right answer until the question closes.
 
 ## Mitten Unwrap
 

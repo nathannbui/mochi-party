@@ -1,8 +1,8 @@
 // Mochi Party. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig, DICE_GAMES } from './rules.mjs?v=20261225-64';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-64';
-import { paintPortraits } from './portraits.mjs?v=20261225-64';
+import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig, DICE_GAMES } from './rules.mjs?v=20261225-66';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-66';
+import { paintPortraits } from './portraits.mjs?v=20261225-66';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -273,10 +273,10 @@ function wardrobe(a){
 const roundProgress = () => {const i=GAMES.findIndex(g=>g.id===cur()), total=GAMES.length; return i<0||step()==='lobby'?'<i class="yoke trim"></i>':`<div class="round-progress" role="progressbar" aria-label="Game night progress" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${i+1}"><span style="width:${(i+1)*100/total}%"></span></div>`;};
 
 // people on the TV as an even grid: face above name, one row or two equal ones
-const cast = (items, one = 5) => { const n = items.length, cols = n > one ? Math.ceil(n / 2) : n;
+const cast = (items, one = 5, lines = 2) => { const n = items.length, cols = n > one ? Math.ceil(n / lines) : n;
   // --w is a name's longest word, so long names get smaller instead of breaking
   const fit = h => h.replace(/<b>([^<]*)<\/b>/, (_, t) => `<b style="--w:${Math.max(...t.replace(/&[^;]+;/g, '.').split(/\s+/).map(w => w.length))}">${t}</b>`);
-  return n ? `<div class="cast ${n > one ? 'two' : ''} ${cols > 6 && one < 9 ? 'tight' : ''}" style="--n:${cols}">${items.map(fit).join('')}</div>` : ''; };
+  return n ? `<div class="cast ${n > one ? lines > 2 ? 'two rows3' : 'two' : ''} ${cols > 6 && one < 9 ? 'tight' : ''}" style="--n:${cols}">${items.map(fit).join('')}</div>` : ''; };
 const faces = r => `<span class="faces n${r.p.length}">${r.p.map(i => pic(i)).join('')}</span>`;
 const ICON = { check: '<path d="M5 13l5 5L20 7"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', pencil: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>', phone: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>', tv: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6"/>', crown: '<path d="M4 18h16M4 15l-1-8 5 4 4-6 4 6 5-4-1 8z"/>', flag: '<path d="M6 21V4h11l-2 4 2 4H6"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>', sound: '<path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/>' };
 Object.assign(ICON,{
@@ -681,7 +681,7 @@ function stageHost(s) {
   if (s === 'intro') { const ok = teamsOk(g);
     const split = g === 'wheel' ? `<div class="split" role="group" aria-label="How to play">${[0, 2, 3, 4].map(n => `<button data-a="split" data-n="${n}" aria-pressed="${(res(g).teams?.length || 0) === n}" ${n && who(g).length < n ? 'disabled' : ''}>${n ? n + ' teams' : 'Solo'}</button>`).join('')}</div>` : '';
     const teams = g === 'wheel' && !teamed(g) ? `<section class="card"><h2>Who plays together</h2>${split}<p class="fine">Everyone takes their own turn and keeps their own money.</p></section>` : teamed(g) ? `<section class="card"><h2>${split ? 'Who plays together' : 'Teams'}</h2>${split}${ok ? `<p class="fine">${pick === null ? 'To swap two people, tap one and then the other.' : `Now tap who trades places with ${E(name(pick))}.`}</p><div class="teams">${res(g).teams.map((t, j) => `<div data-k="tm${j}">${x.k==='race'||split?`<b class="race-label">${teamName(j)}</b>`:''}${t.map(i => `<button data-a="swap" data-i="${i}" aria-pressed="${pick === i}">${pic(i)}${E(name(i))}</button>`).join('')}</div>`).join('')}</div>${btn('draw', 'Shuffle teams', 'soft')}` : `<p>${x.k==='race'?'Split everyone into two balanced teams.':P.length % 2 ? 'Pairs, plus one team of three.' : 'Everyone gets a random partner.'}</p>${btn('draw', 'Draw teams', 'gold')}`}</section>` : '';
-    return [`${art(g)}<section class="card"><h1>${x.n}</h1><p>${x.how}</p><p class="need"><b>You need</b> ${needOf(g)}</p><p class="win">${winText(g)}</p>${olympicIntro(g)}${timeLine(g)}${diceLine(g)}${x.k === WHEEL ? `<button class="line" data-a="sheet" data-s="phrases"><span>Phrases</span><em>${phr ? phr.length + ' ready. ' : ''}See or add</em></button>` : ''}${x.k === QUIZ ? `<button class="line" data-a="sheet" data-s="questions"><span>Questions</span><em>${qs ? qs.length + ' ready. ' : ''}See or add</em></button>` : ''}</section>${teams}<div class="quiet-links">${link('lobby', 'Back to Tonight')}${GAMES.filter(g => !points(g.id)).length > 1 ? link('skip', 'Skip this game') : ''}</div>`,
+    return [`${art(g)}${x.k === QUIZ ? levelPick() : ''}<section class="card"><h1>${x.n}</h1><p>${x.how}</p><p class="need"><b>You need</b> ${needOf(g)}</p><p class="win">${winText(g)}</p>${olympicIntro(g)}${timeLine(g)}${diceLine(g)}${x.k === WHEEL ? `<button class="line" data-a="sheet" data-s="phrases"><span>Phrases</span><em>${phr ? phr.length + ' ready. ' : ''}See or add</em></button>` : ''}${x.k === QUIZ ? `<button class="line" data-a="sheet" data-s="questions"><span>Your questions</span><em>${qs ? qs.length + ' ready. ' : ''}See or add</em></button>` : ''}</section>${teams}<div class="quiet-links">${link('lobby', 'Back to Tonight')}${GAMES.filter(g => !points(g.id)).length > 1 ? link('skip', 'Skip this game') : ''}</div>`,
     x.k==='race'?btn('startRace','Start team race','gold',ok?'':'disabled'):
     x.k==='translate'?btn('firstPhrase','Show first phrase','gold',sending?'disabled':''):
     x.k==='beat'?btn('firstBeat','Start first turn','gold'):
@@ -828,10 +828,13 @@ function phrasesUI() { loadPhr(); return `<h1>Phrases</h1><p>They play in this o
 
 // ================= Christmas Quiz. The server keeps the right answer until the question closes.
 const FAMILY = ['Who takes the longest to open presents?', 'Who always falls asleep first on Christmas?', 'What is Mom’s favorite Christmas song?', 'Where did we spend Christmas last year?', 'Who once broke an ornament?', 'What dish does Dad always go back for?', 'Who still believed in Santa the longest?', 'What was the best family trip we ever took?'];
-let qsBusy = false;
+let qsBusy = false, qlv = null;
+const LEVELS = ['Mix', 'Medium', 'Hard', 'Very hard'];
+const levelTag = q => (q.l ? `<b class="qlv">${LEVELS[q.l]}</b>` : '');
+function levelPick() { const at = qlv ?? quizOn()?.lv ?? 0; return `<section class="card"><h2>How hard?</h2><div class="split" role="group" aria-label="How hard">${LEVELS.map((t, n) => `<button data-a="qlevel" data-n="${n}" aria-pressed="${at === n}">${t}</button>`).join('')}</div><p class="fine">${at ? `20 built-in ${LEVELS[at].toLowerCase()} questions.` : 'Your questions first, then built-in ones from medium to very hard.'}</p></section>`; }
 function loadQs() { if (qsBusy || qs || !net.host) return; qsBusy = true; net.questions().then(l => { qs = l; draw(); }).catch(() => {}).finally(() => setTimeout(() => (qsBusy = false), 3000)); }
 async function saveQs(list) { const l = await net.questions(list); qs = l; }
-function questionsUI() { loadQs(); return `<h1>Quiz questions</h1><p>They’re asked in this order, newest first. This list shows the right answers, so keep it to yourself.</p>${btn('sheet', `${ic('plus')} Add a question`, 'gold', 'data-s="question"')}${qs ? `<ol class="order">${qs.map((q, i) => `<li data-k="qq${i}"><span>${E(q.t)}<small>${E(q.a[0])}</small></span><button class="x2" data-a="sheet" data-s="question" data-i="${i}" aria-label="Edit question ${i + 1}">${ic('pencil')}</button></li>`).join('') || '<li><span>No questions yet</span></li>'}</ol>` : '<p>Loading…</p>'}`; }
+function questionsUI() { loadQs(); return `<h1>Quiz questions</h1><p>In a Mix game, yours are asked first, newest at the top. The quiz also has 60 built-in questions, medium to very hard: choose how hard when you start.</p><p>This list shows the right answers, so keep it to yourself.</p>${btn('sheet', `${ic('plus')} Add a question`, 'gold', 'data-s="question"')}${qs ? `<ol class="order">${qs.map((q, i) => `<li data-k="qq${i}"><span>${E(q.t)}<small>${E(q.a[0])}</small></span><button class="x2" data-a="sheet" data-s="question" data-i="${i}" aria-label="Edit question ${i + 1}">${ic('pencil')}</button></li>`).join('') || '<li><span>No questions yet</span></li>'}</ol>` : '<p>Loading…</p>'}`; }
 function questionUI(i) {
   loadQs(); const q = i === undefined ? null : qs?.[i]; if (i !== undefined && !q) return '<h1>That question was deleted</h1>';
   const f = (k, t, v, max, ph) => `<label for="qf-${k}">${t}</label><input id="qf-${k}" data-ef="${k}" maxlength="${max}" autocomplete="off" placeholder="${ph}" value="${E(ef[k] ?? v ?? '')}">`;
@@ -847,14 +850,14 @@ const rightN = (q, i) => q.tally[i]?.n || 0;
 const tiles = (q, o = {}) => `<div class="tiles">${q.a.map((t, c) => { const cls = `t${c} ${q.open ? (o.mine === c ? 'mine' : o.mine !== undefined ? 'dimmed' : '') : q.right === c ? 'right' : 'dimmed'}`, inner = `<i>${'ABCD'[c]}</i><span>${E(t)}</span>${!q.open && q.right === c ? ic('check') : ''}${!q.open && o.faces ? `<em>${P.filter(i => q.picks[i] === c).map(i => pic(i)).join('')}</em>` : ''}`; return o.a ? `<button class="tile ${cls}" data-a="${o.a}" data-c="${c}" ${o.d || ''} ${late(q) ? 'disabled' : ''}>${inner}</button>` : `<div class="tile ${cls}">${inner}</div>`; }).join('')}</div>`;
 function quizMe(host) {
   const q = quizOn(); if (!q) return `<div class="card pass"><h1>Christmas Quiz</h1><p>The first question is on its way.</p></div>`;
-  const mine = myPick(q), playing = joined(), done = mine !== undefined || q.picked.includes(me), head = `<div class="qhead"><p class="hint">Question ${q.num} of ${q.total}</p>${clockQ(q)}</div><h1 class="ask">${E(q.t)}</h1>`;
+  const mine = myPick(q), playing = joined(), done = mine !== undefined || q.picked.includes(me), head = `<div class="qhead"><p class="hint">Question ${q.num} of ${q.total}</p>${levelTag(q)}${clockQ(q)}</div><h1 class="ask">${E(q.t)}</h1>`;
   if (reading(q)) return `<div class="wp">${head}<p class="say">Answers in a moment…</p></div>`;
   if (q.open) return `<div class="wp">${head}${playing && !done ? tiles(q, { a: 'qa' }) : tiles(q, { mine })}<p class="say">${late(q) ? 'Time’s up!' : !playing ? `${q.picked.length} of ${P.length} answered` : done ? 'Locked in. Waiting for everyone else.' : 'Tap your answer. You only get one try.'}</p></div>`;
   return `<div class="wp">${head}${playing ? `<p class="verdict ${mine === q.right ? 'yep' : ''}">${mine === q.right ? 'You got it!' : mine === undefined ? 'No answer' : 'Not this time'}</p>` : ''}${tiles(q)}${playing ? `<p class="say">You have ${rightN(q, me)} right so far.</p>` : ''}</div>`;
 }
 const quizLead = q => `<div class="cash">${[...P].sort((a, b) => rightN(q, b) - rightN(q, a) || (q.tally[a]?.ms || 0) - (q.tally[b]?.ms || 0) || a - b).map(i => `<span data-k="qz${i}">${pic(i)}<em>${E(name(i))}</em><strong>${rightN(q, i)} right</strong></span>`).join('')}</div>`;
 function quizHost() {
-  loadQs(); const q = quizOn(); if (!q) return [`<div class="card"><h1>Christmas Quiz</h1><p>Ready when you are.</p></div>`, btn('qnext', 'Start the quiz', 'gold')];
+  loadQs(); const q = quizOn(); if (!q) return [`<div class="card"><h1>Christmas Quiz</h1><p>Ready when you are.</p></div>${levelPick()}`, btn('qnext', 'Start the quiz', 'gold')];
   const need = q.open && !reading(q) && !late(q) ? P.filter(i => !net.seats.includes(i) && !q.picked.includes(i)) : [];
   const body = `${quizMe(1)}${need.map(i => `<section class="card" data-k="qh${i}"><p class="mate">${pic(i)}<b>Answer for ${E(name(i))}</b></p>${tiles(q, { a: 'qa', d: `data-for="${i}"` })}</section>`).join('')}${q.open ? '' : quizLead(q)}`;
   if (q.open) return [body, btn('qshut', 'Show the answer', 'soft')];
@@ -862,7 +865,7 @@ function quizHost() {
 }
 function tvQuiz() {
   const q = quizOn(); if (!q) return `<div class="quiz"><h1>Christmas Quiz</h1><p class="how">Phones ready!</p></div>`;
-  return `<div class="quiz" data-k="qn${q.num}"><div class="qhead"><p class="lab">Question ${q.num} of ${q.total}</p>${clockQ(q)}</div><h1 class="${q.t.length > 60 ? 'long' : ''}">${E(q.t)}</h1>${reading(q) ? '<p class="how">Get your phone ready…</p>' : tiles(q, { faces: 1 })}${cast(P.map(i => `<span data-k="qc${i}" class="${q.open ? (q.picked.includes(i) ? 'ok' : '') : q.picks[i] === q.right ? 'ok' : ''}">${pic(i)}<b>${E(name(i))}</b>${q.open ? '' : `<em class="tally">${rightN(q, i)}</em>`}</span>`), 16)}</div>`;
+  return `<div class="quiz" data-k="qn${q.num}"><div class="qhead"><p class="lab">Question ${q.num} of ${q.total}</p>${levelTag(q)}${clockQ(q)}</div><h1 class="${q.t.length > 60 ? 'long' : ''}">${E(q.t)}</h1>${reading(q) ? '<p class="how">Get your phone ready…</p>' : tiles(q, { faces: 1 })}${cast(P.map(i => `<span data-k="qc${i}" class="${q.open ? (q.picked.includes(i) ? 'ok' : '') : q.picks[i] === q.right ? 'ok' : ''}">${pic(i)}<b>${E(name(i))}</b>${q.open ? '' : `<em class="tally">${rightN(q, i)}</em>`}</span>`), 16)}</div>`;
 }
 
 // ================= Fortune Wheel. The server deals the letters; these only draw what it sends.
@@ -928,7 +931,6 @@ let gestured = false, tvAnyway = false;
 function tvUI() {
   if (innerWidth < innerHeight && innerWidth < 700 && !tvAnyway) return `<i class="yoke trim"></i><main class="screen" data-k="tvphone"><div class="card pass"><h1>This looks like a phone</h1><p>The TV screen is made for a TV, or a laptop plugged into one.</p>${btn('role', 'Join the game instead', 'gold', 'data-r="join"')}${btn('tvanyway', 'Show the TV screen anyway', 'soft')}</div></main>`;
   const s = step(); return `<div id="tv" ${lookAttrs(screenLook(screenOf(s)))}><i class="sky"></i><div class="stage" id="stage" data-own-style="1"><div class="tvs" data-k="t-${['ready', 'play', 'score'].includes(s) ? 'game' : s}-${s === 'lobby' || s === 'final' ? '' : cur()}">${stageTv(s)}</div></div>${['lobby', 'wheel'].includes(s) ? '' : roundProgress()}<div class="tvx">${btn('full', 'Full screen', 'soft sm')}${btn('role', 'Exit', 'soft sm', 'data-r=""')}</div>${gestured || navigator.userActivation?.hasBeenActive ? '' : `<button class="sound-hint" data-a="sound">${ic('sound')} Tap or press any key for sound</button>`}</div>`; }
-const scan = () => `<div class="scan">${qr()}<p><b>Scan to join</b>Late players welcome</p></div>`;
 function stageTv(s) {
   const g = cur(), x = G[g], many = P.length > 8 ? 'many' : '';
   if (s === 'lobby') return `<div class="lob"><i class="yoke"></i><div class="sign">${signContents(titleForTV())}</div><div class="ticket"><div class="qr">${qr()}</div><h2>Scan to join</h2></div><div class="crowd shelf ${P.length > 8 ? 'many' : ''}">${P.map((i, k) => `<span data-k="c${i}" style="--k:${k}" class="${role === 'tv' && (entering?.i === i || waiting.includes(i)) ? 'wait' : ''}">${pic(i)}<b>${E(name(i))}</b></span>`).join('') || '<p>Who’s in first?</p>'}</div>${mochi(tvLook().c === 'snow')}${role === 'tv' && entering ? `<div class="entrance" data-k="en${entering.i}"><i class="yoke"></i>${pic(entering.i)}<h2>${E(name(entering.i))}</h2><p>is in!</p></div>` : ''}</div>`;
@@ -943,11 +945,29 @@ function stageTv(s) {
   if (s === 'quiz') return tvQuiz();
   if (s === 'dice') return diceTv();
   if (s === 'duel' || s === 'duelReady') return `<div class='intro cup-tv'>${cupView()}</div>${frame(g)}`;
-  const crew = teamsOk(g) ? rows(g) : [], late = P.some(i => !net.seats.includes(i)) || P.length < 2;
-  if (s === 'intro') return `<div class="intro${landscape(g)?' party-intro':''}"><p class="lab">${progress()}</p><h1>${x.n}</h1><p class="how">${x.how}</p><p class="win">${winText(g)}</p>${roundDetails(g)}${x.k==='race'?'':g==='wheel'&&teamed(g)?teamBoard(g):x.duo ? cast(crew.map(r => `<span data-k="${r.k}">${faces(r)}<b>${E(label(r))}</b></span>`)) || '<p class="how">Drawing teams…</p>' : ''}${scan()}</div>${x.k === WHEEL ? `<div class="wheelcam still">${wheelDisc()}</div>` : x.k==='race'&&teamsOk(g)?`<div class="race-tv-draw">${teamBoard(g)}</div>`:frame(g)}`;
+  const crew = teamsOk(g) ? rows(g) : [];
+  if (s === 'intro') return briefTv(g);
   const ready = s === 'ready', done = s === 'score';
   return `<div class="intro game ${done ? 'scoring' : ''}"><h1>${x.n}</h1>${activeSolo(g)?`<div class="solo-turn">${faces(activeSolo(g))}<div><small>Now playing</small><b>${E(label(activeSolo(g)))}</b></div></div>`:''}${ready ? `<b class="three" id="three" data-own="1" data-k="three">3</b>` : done ? `<p class="up" data-k="up">${timeUp() ? 'Time’s up!' : 'Scores, please'}</p><p class="how">${g==='candles'?'Take turns. Count the candles you blew out with one shout.':g==='march'?'Freeze and measure your distance in inches. Inside counts as 0 inches.':'Enter your score on your phone. The host checks every one.'}</p>` : `<div data-k="ring">${ring()}</div>`}
   ${cast(crew.map(r => { const t = state(g, r.k); return `<span data-k="${r.k}" class="${t}">${faces(r)}<b>${E(label(r))}</b>${t === 'ok' ? ic('check') : t === 'sent' ? '<em>sent</em>' : t === 'give' ? '<em>gave up</em>' : ''}</span>`; }))}</div>${frame(g)}`;
+}
+// the TV before each game: what it is, the steps, how to win, who's playing and how to join
+function briefTv(g) {
+  const x = G[g], boards = x.k === 'race' || (g === 'wheel' && teamed(g)), teams = boards || teamed(g), drawn = teams && !!res(g).teams && teamsOk(g), square = !landscape(g);
+  const steps = x.how.split(/(?<=[.!?])\s+(?=[A-Z“])/), words = x.n.split(' ');
+  // size the name to sit on two lines; very long names get three
+  const two = Math.min(...words.map((_, i) => Math.max(words.slice(0, i + 1).join(' ').length, words.slice(i + 1).join(' ').length)));
+  const w = two <= 13 ? two : Math.max(...words.map(t => t.length), Math.ceil(x.n.length / 3));
+  const pairs = () => { const R = rows(g); return `<div class="brief-pairs ${R.length < 4 ? 'roomy' : ''}" style="--n:${R.length > 4 ? Math.ceil(R.length / 2) : R.length}">${R.map(r => `<div data-k="${r.k}">${faces(r)}${r.p.map(i => `<b>${E(name(i))}</b>`).join('')}</div>`).join('')}</div>`; };
+  const n = who(g).length, list = drawn ? (boards ? teamBoard(g) : pairs()) : teams ? '' : cast(who(g).map(i => `<span data-k="p${i}">${pic(i)}<b>${E(name(i))}</b></span>`), square ? 8 : 5, !square && n > 12 ? 3 : 2);
+  return `<div class="brief ${x.how.length > 110 || x.n.length > 18 ? 'long' : x.how.length < 96 ? 'short' : ''} ${square ? 'square' : 'wide'} ${drawn ? 'drawn' : ''} ${drawn && boards && res(g).teams.every(t => t.length < 5) ? 'few' : ''}">
+    <section class="brief-info"><div class="brief-meta"><p>${progress()}</p>${roundDetails(g)}</div><h1 style="--w:${w}">${x.n}</h1>
+      ${steps.length > 1 ? `<ol class="brief-how">${steps.map(t => `<li>${t}</li>`).join('')}</ol>` : `<p class="brief-how">${x.how}</p>`}
+      <p class="brief-win">${ic('cup')}<span>${winText(g)}</span></p></section>
+    <div class="brief-art">${x.k === WHEEL ? `<div class="wheelcam still">${wheelDisc()}</div>` : frame(g)}</div>
+    <section class="brief-who"><h2>${teams ? 'Teams' : 'Playing'}</h2>${list || '<p>Drawing teams…</p>'}</section>
+    <section class="brief-join">${qr()}<p><b>Scan to join</b>Late players welcome</p></section>
+  </div>`;
 }
 function tvWheel() {
   const w = wheelOn(), sp = spinning(w), ld = landing(w), v = w && seen(w), pods = (a, b) => (w ? w.order.map((i, k) => [i, k]).filter(([, k]) => k % 2 === a).map(([i, k]) => `<div data-k="q${i}" class="${w.phase !== 'solved' && k === v.turn ? 'on' : ''} ${w.out.includes(i) ? 'out' : ''} ${w.phase === 'solved' && w.msg?.k === 'solved' && w.msg.i === i ? 'on' : ''}">${sideFaces(w, i)}<span><em>${E(sideName(w, i))}</em><strong>${cash(v.cash[i])}</strong></span></div>`).join('') : '');
@@ -1330,7 +1350,8 @@ const ACT = {
   signout() { net.logout(); setRole(''); },
   // quiz
   async qa(d) { const q = quizOn(), c = +d.c, m = q && { id: q.id, num: q.num, c }; if (!m) return; const own = d.for === undefined; if (own) { if (myPick(q) !== undefined) return; qpick = m; draw(); } try { await (own ? net.player(me, { quiz: m }) : net.hostQuiz({ ...m, for: +d.for })); net.refresh(); } catch (x) { if (own) qpick = null; oops(x); draw(); } },
-  async qnext() { const q = quizOn(); await guard(async () => { live({ step: 'play' }); if (q?.open) return; await flush(); await net.hostQuiz({ next: 1, id: res('quiz').r, num: q?.num, sec: lenOf('quiz') }); await net.refresh(); }); },
+  async qnext() { const q = quizOn(); await guard(async () => { live({ step: 'play' }); if (q?.open) return; await flush(); await net.hostQuiz({ next: 1, id: res('quiz').r, num: q?.num, sec: lenOf('quiz'), ...(qlv === null ? {} : { level: qlv }) }); await net.refresh(); }); },
+  qlevel(d) { qlv = +d.n; draw(); },
   async qshut() { const q = quizOn(); if (q) await guard(async () => { await net.hostQuiz({ shut: 1, id: q.id, num: q.num }); await net.refresh(); }); },
   qfinish() { const q = quizOn(); if (!q || q.open) return; change('quiz', o => { o.v = {}; for (const i of P) o.v['p' + i] = { n: rightN(q, i), ms: q.tally[i]?.ms || 0 }; o.done = true; o.who = [...P]; }); live({ step: 'results' }); draw(); },
   qidea() { const at = FAMILY.indexOf(ef.t); ef.t = FAMILY[at < 0 ? Math.floor(Math.random() * FAMILY.length) : (at + 1) % FAMILY.length]; document.activeElement?.blur?.(); draw(); },
