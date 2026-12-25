@@ -259,3 +259,25 @@
 :is(#tv,.tvp) .brief.drawn .race-teams:is(.n3,.n4) section div{font-size:24px;gap:10px}
 :is(#tv,.tvp) .brief.drawn .race-teams:is(.n3,.n4) .pic{width:46px;height:46px}
 @media(prefers-reduced-motion:reduce){.brief>*{animation:none}}
+
+/* ---------- Say the Word on Beat with your own video. The tiles end at 950px, so the score bar sits below that. */
+:is(#tv,.tvp) .vwrap{position:absolute;inset:0;background:#000}
+:is(#tv,.tvp) .vwrap.off{visibility:hidden}
+:is(#tv,.tvp) .vbox,:is(#tv,.tvp) .vbox video{display:block;width:100%;height:100%;object-fit:contain}
+:is(#tv,.tvp) .vcard{position:absolute;inset:50px 220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;text-align:center}
+:is(#tv,.tvp) .vcard .lab{font-size:34px}
+:is(#tv,.tvp) .vcard .pic{width:280px;height:280px}
+:is(#tv,.tvp) .vcard h1{font-size:104px;line-height:1.05}
+:is(#tv,.tvp) .vcard>p{font-size:38px}
+:is(#tv,.tvp) .vcard .vdots i{width:40px;height:40px}
+:is(#tv,.tvp) .vready{display:flex;align-items:center;justify-content:center;gap:14px;font-size:30px;font-weight:800;color:var(--go)}
+:is(#tv,.tvp) .vready .ic{width:36px;height:36px}
+:is(#tv,.tvp) .btn.vadd{width:auto;font-size:34px;min-height:92px;padding:0 48px;border-radius:28px}
+:is(#tv,.tvp) .brief-info .vready{justify-content:flex-start}
+:is(#tv,.tvp) .brief-info .btn.vadd{align-self:flex-start}
+:is(#tv,.tvp) .vbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:30px;height:92px;padding:0 40px 0 12px;border-radius:999px;background:#0b3b33f2;color:#fff;font-size:38px;white-space:nowrap;box-shadow:inset 0 2px 0 #ffffff33,0 16px 40px -12px #000c}
+:is(#tv,.tvp) .vbar .pic{width:72px;height:72px}
+:is(#tv,.tvp) .vbar b{max-width:360px;overflow:hidden;text-overflow:ellipsis}
+:is(#tv,.tvp) .vbar strong{min-width:1.4em;text-align:right;font:400 56px/1 var(--d);color:var(--star)}
+:is(#tv,.tvp) .vcount{position:absolute;inset:0;display:grid;place-items:center;font:400 380px/1 var(--d);color:#fff;background:#000b}
+:is(#tv,.tvp) .btn.vstuck{position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);width:auto;font-size:48px;min-height:130px;padding:0 70px;border-radius:40px}
