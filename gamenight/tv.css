@@ -206,6 +206,7 @@
 [data-s=soft] .brief-meta .round-details span{box-shadow:inset 4px 4px 9px var(--lo),inset -4px -4px 9px var(--hi)}
 :is(#tv,.tvp) .brief h1{margin:0;font-size:min(104px,calc(664px / (var(--w) * .72)));line-height:1.04;text-wrap:balance}
 .brief-how{margin:0;padding:0;list-style:none;display:grid;gap:22px;font-size:34px;line-height:1.34;counter-reset:step}p.brief-how{font-size:42px}
+.brief-how li,p.brief-how,.brief-win span{text-wrap:pretty}
 .brief-how li{counter-increment:step;display:grid;grid-template-columns:52px 1fr;gap:20px;align-items:start}
 .brief-how li::before{content:counter(step);width:52px;height:52px;margin-top:-3px;border-radius:50%;display:grid;place-items:center;font:27px/1 var(--d);background:var(--acc);color:var(--g)}
 :is(#tv,.tvp) .brief.long h1{font-size:min(86px,calc(664px / (var(--w) * .72)))}.brief.short .brief-how{font-size:41px;gap:28px}.brief.short p.brief-how{font-size:46px}.brief.long .brief-how{font-size:31px;gap:16px}.brief.long .brief-info{gap:24px}
