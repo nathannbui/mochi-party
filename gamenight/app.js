@@ -1,8 +1,8 @@
 // Christmas Game Night. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-24';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-24';
-import { paintPortraits } from './portraits.mjs?v=20261225-24';
+import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-26';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-26';
+import { paintPortraits } from './portraits.mjs?v=20261225-26';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -780,8 +780,6 @@ function tvQuiz() {
 }
 
 // ================= Fortune Wheel. The server deals the letters; these only draw what it sends.
-const SEGS = [500, 900, 700, 'bankrupt', 650, 300, 800, 'lose', 550, 350, 1000, 450, 600, 750, 'bankrupt', 400, 850, 250, 700, 950]; // same list as api/state.mjs
-const HUES = [['#ff5a78', '#c4163c'], ['#ffb03a', '#e07a00'], ['#38c793', '#0b7d57'], ['#49b6f2', '#1668b8'], ['#b57bf0', '#6b32b5'], ['#ffe05a', '#dda400']];
 const wheelOn = () => { const w = net.wheel; return w && w.id === res('wheel').r ? w : null; };
 const spinning = w => !!w?.spin?.at && srv() < w.settle;
 const landing = w => !!w?.spin?.at && srv() >= w.settle - 500 && srv() < w.settle + 1500 && ['land', 'bankrupt', 'lose'].includes(w.msg?.k);
@@ -789,18 +787,7 @@ const angle = w => { const s = w?.spin; if (!s) return 0; const t = s.at ? Math.
 // while it spins, keep showing the turn and money from before, so nothing gives the result away
 const seen = w => (spinning(w) ? w.before : { turn: w.turn, cash: w.cash });
 const plainL = c => c.replace(/[đĐ]/g, 'D').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(), isAbc = c => /^[A-Z]$/.test(plainL(c));
-const WHEELFACE = (() => {
-  const n = SEGS.length, A = (2 * Math.PI) / n, pt = (r, a) => `${(r * Math.sin(a)).toFixed(1)} ${(-r * Math.cos(a)).toFixed(1)}`; let hue = 0;
-  const defs = HUES.map(([a, b], i) => `<radialGradient id="wg${i}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="240"><stop offset=".2" stop-color="${b}"/><stop offset=".72" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>`).join('') + '<radialGradient id="wgb" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="240"><stop offset=".2" stop-color="#050304"/><stop offset=".75" stop-color="#3a3338"/><stop offset="1" stop-color="#0c080a"/></radialGradient><radialGradient id="wgl" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="240"><stop offset=".2" stop-color="#c9c4bb"/><stop offset=".75" stop-color="#fff"/><stop offset="1" stop-color="#cfc9bd"/></radialGradient><linearGradient id="wrim" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0c0"/><stop offset=".3" stop-color="#d99a35"/><stop offset=".55" stop-color="#ffe6a3"/><stop offset="1" stop-color="#8f5512"/></linearGradient>';
-  const wedges = SEGS.map((v, i) => {
-    const bad = typeof v === 'string', c = v === 'bankrupt' ? 'wgb' : v === 'lose' ? 'wgl' : 'wg' + hue++ % HUES.length, dark = v === 'lose' || c === 'wg5', t = v === 'bankrupt' ? 'BANKRUPT' : v === 'lose' ? 'LOSE TURN' : '$' + v;
-    let r = 226; const L = [...t].map((ch, j) => { const s = bad ? 21 - j * 0.9 : ch === '$' ? 26 : ([0, 40, 36, 32, 28][j] || 28) * (v > 999 ? 0.86 : 1); r -= s * (bad ? 0.86 : 0.9); const y = -r - 0; return ch === ' ' ? ((r += s * 0.4), '') : `<text y="${y.toFixed(1)}" style="font-size:${s.toFixed(1)}px">${ch}</text>`; }).join('');
-    return `<path d="M0 0L${pt(240, i * A)}A240 240 0 0 1 ${pt(240, (i + 1) * A)}Z" fill="url(#${c})"/><path d="M0 0L${pt(240, i * A)}" stroke="#ffe9b0" stroke-width="1.6"/><g class="${dark ? 'dk' : ''}" transform="rotate(${((i + 0.5) * 360) / n})">${L}</g>`;
-  }).join('');
-  const pegs = SEGS.map((_, i) => `<circle cx="${(247 * Math.sin(i * A)).toFixed(1)}" cy="${(-247 * Math.cos(i * A)).toFixed(1)}" r="5" fill="#fff6d8" stroke="#8f5512" stroke-width="1.5"/>`).join('');
-  return `<svg class="wf" viewBox="-260 -260 520 520" aria-hidden="true"><defs>${defs}</defs><circle r="256" fill="url(#wrim)"/><circle r="241" fill="#072b25"/>${wedges}${pegs}<circle r="62" fill="url(#wrim)"/><circle r="54" fill="#c8203a"/><path d="M0 -36L10 -12.5 35.500 -10.300 16.200 6.400 22.200 31.300 0 18-22.200 31.300-16.200 6.400-35.500 -10.300-10 -12.500Z" fill="#ffc63d"/></svg>`;
-})();
-const wheelDisc = () => `<div class="disc"><i class="edge"></i><i class="edge e2"></i><i class="edge e3"></i><div class="spin" data-own="1">${WHEELFACE}</div><i class="gloss"></i></div><i class="ptr"></i>`;
+const wheelDisc = () => `<div class="disc"><i class="edge"></i><i class="edge e2"></i><i class="edge e3"></i><div class="spin" data-own="1"><i class="face"></i><i class="blur"></i></div><i class="shine"></i></div><i class="ptr" data-own="1"></i>`;
 // the letter wall: words packed into rows, centred on a grid of tiles
 function wall(w, COLS, MIN) {
   const m = w?.msg || {}, words = (w?.board || '').split(' ').filter(Boolean), lines = [];
@@ -951,7 +938,15 @@ function moment(s, w, z) {
 }
 setInterval(tick, 100);
 let peg = 0;
-function paint() { const w = net.wheel; for (const e of document.querySelectorAll('.spin')) e.style.transform = `rotate(${angle(w).toFixed(2)}deg)`; }
+// how fast it turns, in degrees a second: fast enough and the face blurs
+const speed = w => { const s = w?.spin; if (!s?.at) return 0; const t = (srv() - s.at) / s.dur; return t < 0 || t >= 1 ? 0 : (s.to - s.from) * 3.2 * (1 - t) ** 2.2 / (s.dur / 1000); };
+// each peg pushes the flipper aside, then it snaps back
+function flick(a, v) { if (v > 500) return -13 + 3 * Math.sin(a); const f = (a / 18 + 0.12) % 1; return f < 0.24 ? -f / 0.24 * 17 : f < 0.31 ? -17 * (0.31 - f) / 0.07 : 0; }
+function paint() {
+  const w = net.wheel, a = angle(w), v = speed(w), blur = Math.min(1, Math.max(0, (v - 260) / 300)).toFixed(2), tip = `${(w?.spin?.at ? flick(a, v) : 0).toFixed(1)}deg`;
+  for (const e of document.querySelectorAll('.spin')) { e.style.transform = `rotate(${a.toFixed(2)}deg)`; e.lastChild.style.opacity = blur; }
+  for (const e of document.querySelectorAll('.ptr')) e.style.rotate = tip;
+}
 (function loop() { const w = net.wheel; if (w?.spin?.at && srv() < w.spin.at + w.spin.dur + 200) { paint(); const k = Math.floor(angle(w) / 18); if (k !== peg) { peg = k; if (role === 'tv' || (role !== 'tv' && w.order[w.before?.turn] === side(w, me))) SND.tick(); } } requestAnimationFrame(loop); })();
 
 // ---------- actions
@@ -1193,7 +1188,7 @@ document.addEventListener('submit', async e => {
 // flick or tap the wheel on your phone to spin it
 let down = null;
 document.addEventListener('pointerdown', e => { if (e.target.closest('.half.go')) down = [e.clientX, e.clientY]; });
-document.addEventListener('pointerup', () => { if (down) { down = null; const w = wheelOn(); if (w && w.phase === 'spin' && !spinning(w) && w.order[w.turn] === me) wact({ spin: 1 }); } });
+document.addEventListener('pointerup', () => { if (down) { down = null; const w = wheelOn(); if (w && w.phase === 'spin' && !spinning(w) && w.order[w.turn] === side(w, me)) wact({ spin: 1 }); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) ACT.close(); });
 let idle = 0; const rest = () => { document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('idle'), 3000); }; document.addEventListener('pointermove', rest); rest();
 addEventListener('hashchange', () => { const r = location.hash.slice(1); if (['join', 'host', 'tv', ''].includes(r) && r !== role) setRole(r); });

@@ -70,7 +70,7 @@ function rowOf(g,game,i){
 }
 
 // ---- Fortune Wheel. The phrase stays here: phones only ever get the letters found so far.
-const SEGS = [500, 900, 700, 'bankrupt', 650, 300, 800, 'lose', 550, 350, 1000, 450, 600, 750, 'bankrupt', 400, 850, 250, 700, 950]; // same list as app.js
+const SEGS = [500, 900, 700, 'bankrupt', 650, 300, 800, 'lose', 550, 350, 1000, 450, 600, 750, 'bankrupt', 400, 850, 250, 700, 950]; // same list as dev/wheel.py; render the wheel again after a change
 const SPIN_MS = 5200, VOWEL = 250, BONUS = 500;
 const PHRASES = [
   { t: 'What’s the plan?', h: 'Question' },
