@@ -62,6 +62,7 @@ Run `npm test` with Node.js 20 or newer. Run `npm run dev` and open http://127.0
 ## Files
 
 - `index.html`, `app.js`, `app.css`, `tv.css`: the three views (player, host, TV)
+- `icon.png`: the browser tab icon, `apple-touch-icon.png`: the Home Screen icon
 - `net.js`: talks to the server
 - `api/state.mjs`: the server, including the wheel
 - `bg/`: the photo backgrounds, rendered by `dev/scenes.py`; `bg/cups.mp4` is the first screen's film, made by `dev/film.py`
