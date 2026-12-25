@@ -68,6 +68,7 @@
 
 /* a game */
 .intro{position:absolute;left:90px;top:60px;bottom:100px;width:800px;display:flex;flex-direction:column;justify-content:center;gap:28px}
+:is(#tv,.tvp) .dicetv{align-items:center;text-align:center}:is(#tv,.tvp) .dicetv .dice{gap:90px;padding:36px 0 20px}:is(#tv,.tvp) .dicetv .die{--s:200px;perspective:1500px}:is(#tv,.tvp) .dicetv h2{font-size:58px;min-height:1.3em}
 :is(#tv,.tvp) .lab{font-size:34px;color:var(--acc)}:is(#tv,.tvp) .how{font-size:38px;line-height:1.38}:is(#tv,.tvp) .win{font-size:34px;color:var(--acc)}:is(#tv,.tvp) .intro .up{font-size:80px;text-align:left;color:var(--acc)}
 :is(#tv,.tvp) .ring{width:430px;height:430px}:is(#tv,.tvp) .ring{border-radius:50%;background:var(--inbg);box-shadow:var(--in)}:is(#tv,.tvp) .ring circle{stroke:color-mix(in srgb,var(--fg) 12%,transparent)}:is(#tv,.tvp) .ring .arc{stroke:var(--acc)}:is(#tv,.tvp) .ring b{font-size:150px}:is(#tv,.tvp) .ring.hot .arc{stroke:#ff6379}:is(#tv,.tvp) .ring.hot b{color:color-mix(in srgb,#ff3b58 55%,var(--fg))}
 :is(#tv,.tvp) .three{font-size:380px;color:var(--acc);line-height:1}

@@ -3,7 +3,7 @@
   const API = '/api/state', PK = 'gamenight-pin';
   let pin = ''; try { pin = localStorage.getItem(PK) || ''; } catch {}
   let writes = 0, inflight = 0, refresh = () => {};
-  const net = (window.net = { host: !!pin, error: '', onchange() {}, onlogout() {}, onplays() {}, plays: {}, seats: [], me: null, quiz: null, e: undefined, events: [], wheel: null, off: 0, tv: false, screen: '', link: location.origin, login, logout });
+  const net = (window.net = { host: !!pin, error: '', onchange() {}, onlogout() {}, onplays() {}, plays: {}, seats: [], me: null, quiz: null, dice: null, e: undefined, events: [], wheel: null, off: 0, tv: false, screen: '', link: location.origin, login, logout });
   const setError = e => { if (net.error !== e) { net.error = e; net.onchange(); } };
   async function post(body, p) {
     writes++; inflight++;
@@ -12,6 +12,7 @@
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw Object.assign(new Error(j.error || 'Couldn’t reach the scoreboard.'), { status: r.status });
       if (j.wheel) { net.wheel = j.wheel; if (j.now) net.off = j.now - Date.now(); net.onplays(); }
+      if (j.dice) { net.dice = j.dice; if (j.now) net.off = j.now - Date.now(); net.onplays(); }
       return j;
     } finally { writes++; inflight--; refresh(); }
   }
@@ -23,6 +24,7 @@
   net.translations = list => post({translations:list||true},pin).then(j=>j.translations);
   net.phrases = list => post({ phrases: list || true }, pin).then(j => j.phrases);
   net.hostQuiz = m => post({ quiz: m }, pin);
+  net.hostRoll = () => post({ roll: 1 }, pin);
   net.questions = list => post({ questions: list || true }, pin).then(j => j.questions);
   net.join = (name, av) => post({ player: { token, join: { name, av } } }, '');
   net.guest = g => post({ guest: g }, pin);
@@ -53,7 +55,7 @@
           had = j; net.e = j.e; net.events = j.events || [];
           // Update the complete snapshot before notifying either subscriber.
           net.plays = j.plays || {}; net.seats = j.seats || []; net.tv = !!j.tv; net.me=Number.isInteger(j.me)?j.me:null;
-          net.wheel = j.wheel || null; net.quiz = j.quiz || null;
+          net.wheel = j.wheel || null; net.quiz = j.quiz || null; net.dice = j.dice || null;
           const text = JSON.stringify([j.e, j.events, j.docs]);
           if (text !== last || !last) { last = text; cb({ metadata: { fromCache: false }, docs: Object.entries(j.docs).map(([id, d]) => ({ id, data: () => d })) }); }
           net.onplays();
@@ -61,7 +63,7 @@
         finally {
           polling = false; clearTimeout(timer);
           const soon = queued; queued = false;
-          timer = setTimeout(poll, soon ? 60 : net.wheel || net.quiz ? 900 : 1500);
+          timer = setTimeout(poll, soon ? 60 : net.wheel || net.quiz || net.dice ? 900 : 1500);
         }
       }
       refresh = net.refresh = () => { clearTimeout(timer); timer = setTimeout(poll, 40); };

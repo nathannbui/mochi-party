@@ -28,7 +28,7 @@ const ROOT = 'gamenight3', EVENTS = ROOT + ':events'; // EVENTS holds the list o
 // each game night has its own hash; the first one keeps the original key, so nothing saved before is lost
 const FIRST = 'main', keyOf = id => (id === FIRST ? ROOT : `${ROOT}:e:${id}`);
 const night = new AsyncLocalStorage(), key = () => night.getStore(); // the game night this request is about
-import {MAX_PLAYERS, MAX_PHRASES, DUO, GAMES, HOST_SCORED, validateScore, canSubmit, normalizePhrase as plain, sig} from '../rules.mjs';
+import {MAX_PLAYERS, MAX_PHRASES, DUO, GAMES, HOST_SCORED, DICE_GAMES, validateScore, canSubmit, normalizePhrase as plain, sig} from '../rules.mjs';
 import {AVATAR_COUNT, collectionOf, normalizeLook, portraitBase, portraitKey} from '../avatars.mjs';
 const IDS = new Set(['players','tiebreak','live','setup','marquee',...GAMES]);
 const SLOTS = 60;
@@ -168,6 +168,21 @@ const withWheel = fn => locked(async () => {
   if (out.error) return out;
   if (out.w) { out.w.n = (w?.n || 0) + 1; await redis('HSET', key(), 'wheel', JSON.stringify(out.w)); }
   return { wheel: shown(out.w || w) };
+});
+// ---- on-screen dice, when the host turns them on. Rolled here, so every screen shows the same numbers.
+const PAIR_HOLD = 2500; // a pair stays up long enough to hand things over
+const rollDice = by => locked(async () => { // by: the player, or -1 when the host rolls for someone
+  const [live, players, old, setup] = await get('live', 'players', 'dice', 'setup');
+  if (!setup?.vdice || !DICE_GAMES.has(live?.g) || live.step !== 'dice') return { error: 'The dice aren’t in play right now.' };
+  const [game] = await get(live.g), now = Date.now();
+  if (by >= 0 && !(players && here(players).includes(by) && (!game?.who || game.who.includes(by)))) return { error: 'You’ll join in on the next game.' };
+  const last = old?.g === live.g && old.r === game?.r ? old : null;
+  if (by >= 0 && last?.holder === by) return { error: 'You have it. Unwrap!' };
+  if (last?.pair && now - last.at < PAIR_HOLD) return { error: 'Hold on, a pair was just rolled.' };
+  const d = [randomInt(1, 7), randomInt(1, 7)], pair = d[0] === d[1];
+  const dice = { g: live.g, r: game?.r, n: (last?.n || 0) + 1, d, by, at: now, pair, holder: pair ? (by >= 0 ? by : null) : last?.holder ?? null };
+  await redis('HSET', key(), 'dice', JSON.stringify(dice));
+  return { dice };
 });
 // ---- the guest list. names[i], av[i] (character) and off (people who left) stay in step.
 const tidyName = n => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 18);
@@ -311,12 +326,12 @@ async function changeEvent(m, { now, list }) {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   const no = (code, error) => res.status(code).json({ error }), ok = (more = {}) => res.status(200).json({ ok: true, ...more });
-  const reply = r => (r.error ? no(409, r.error) : ok({ wheel: r.wheel, now: Date.now() }));
+  const reply = r => (r.error ? no(409, r.error) : ok({ wheel: r.wheel, dice: r.dice, now: Date.now() }));
   if (!PAIRS.length) return no(503, 'Setup: connect the Upstash database in Vercel, then redeploy.');
   try {
     if (req.method === 'GET') {
       const { e, events, all } = await readOpen(), docs = {}, plays = {}, seats = [];
-      const live = parse(all.live)?.g + ':';
+      const on = parse(all.live), live = on?.g + ':';
       for (const [k, v] of Object.entries(all)) {
         if (IDS.has(k) && k !== 'wheel') docs[k] = parse(v);
         else if (k === 'd:wheel') docs.wheel = parse(v);
@@ -328,7 +343,8 @@ export default async function handler(req, res) {
       if (req.headers['x-screen'] === 'tv') { tv = true; if (Date.now() - (+all.tvseen || 0) > 20000) await redis('HSET', keyOf(e), 'tvseen', Date.now()).catch(() => {}); }
       const reader=req.headers['x-player-token'];
       const me=typeof reader==='string' && reader.length>=16 ? seats.find(i=>all['s:'+i]===sha(reader)) : undefined;
-      const data = { site: SITE, e, events, docs, plays, seats, me:me??-1, tv, wheel: live === 'wheel:' ? shown(parse(all.wheel)) : null, quiz: live === 'quiz:' ? quizNow(all, Date.now()) : null }, h = sha(JSON.stringify(data)).slice(0, 12);
+      const last = parse(all.dice), dice = on?.step !== 'dice' ? null : last?.g === on.g && last.r === parse(all[on.g])?.r ? last : { n: 0 };
+      const data = { site: SITE, e, events, docs, plays, seats, me:me??-1, tv, dice, wheel: live === 'wheel:' ? shown(parse(all.wheel)) : null, quiz: live === 'quiz:' ? quizNow(all, Date.now()) : null }, h = sha(JSON.stringify(data)).slice(0, 12);
       const had = new URL(req.url, 'http://x').searchParams.get('h');
       return res.status(200).json(had === h ? { now: Date.now(), h, same: 1 } : { now: Date.now(), h, ...data });
     }
@@ -354,6 +370,7 @@ async function write(req, body, nights, { no, ok, reply }) {
     if ((await redis('HGET', key(), seat)) !== sha(token)) return no(403, 'You were signed out. Join again.');
     if (wheel) return reply(await act(i, wheel));
     if (quiz) return reply(await answer(i, quiz));
+    if (body.player.roll) return reply(await rollDice(i));
     const { g, r } = play || {};
     if (!GAMES.has(g) || g==='wheel' || HOST_SCORED.has(g))return no(400,'Bad score data');
     return locked(async()=>{
@@ -388,6 +405,7 @@ async function write(req, body, nights, { no, ok, reply }) {
     return no(401, 'That PIN isn’t right.');
   }
   if (body.check) return ok();
+  if (body.roll) return reply(await rollDice(-1));
   if (body.event) { const r = await changeEvent(body.event, nights); return r.error ? no(409, r.error) : ok(r); }
   if (body.guest) {
     const g = body.guest, r = await guests(async (p, all) => {
