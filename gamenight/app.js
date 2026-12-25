@@ -1,8 +1,8 @@
 // Christmas Game Night. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-41';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-41';
-import { paintPortraits } from './portraits.mjs?v=20261225-41';
+import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-49';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-49';
+import { paintPortraits } from './portraits.mjs?v=20261225-49';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -328,14 +328,16 @@ function chooseUI() {
 }
 // ================= a player's phone
 const joined = () => me >= 0 && P.includes(me) && net.seats.includes(me);
+let noName = false;
 function joinUI(edit) {
   const used=usedAvatars(), a=selectedAvatar(), human=avatarTab==='human', base=portraitBase(a);
   const taken=a!==null&&avatarTaken(a);
-  return `<div class="card join">${edit ? '' : `<p class="lab">${E(tonight().n)}${tonight().d ? `<br>${day(tonight().d)}` : ''}</p>`}<h1>${edit?'Change your look':'Join the party'}</h1><form id="joinform"><label for="nm">Your name</label><input id="nm" data-nm="1" maxlength="18" autocomplete="given-name" placeholder="Type your name" value="${E(nm ?? (edit ? name(me) : ''))}">
+  return `<div class="card join">${edit ? '' : `<p class="lab">${E(tonight().n)}${tonight().d ? `<br>${day(tonight().d)}` : ''}</p>`}<h1>${edit?'Change your look':'Join the party'}</h1><form id="joinform"><label for="nm">Your name</label><input id="nm" data-nm="1" maxlength="18" autocomplete="given-name" enterkeyhint="done" placeholder="Type your name" value="${E(nm ?? (edit ? name(me) : ''))}" aria-describedby="nmerr" aria-invalid="${noName}"><p class="err" id="nmerr" role="alert">${noName ? 'Type your name first.' : ''}</p>
+  <div class="looks">
   <div class="avatar-tabs" role="group" aria-label="Character type">${Object.entries(collections).map(([key,{title:label}])=>`<button type="button" data-a="avatarTab" data-tab="${key}" aria-pressed="${avatarTab===key}">${label}</button>`).join('')}</div>
-  <div class="avatar-preview${personalizing&&human?' expanded':!human?' fixed-preview':''}">${a!==null?avatarPic(a):''}<div aria-live="polite"><b>${human?'Your character':a===null?'All taken':E(portraitName(base))}</b>${human?`<button type="button" class="customize" data-a="colors" aria-expanded="${personalizing}">${personalizing?ic('check')+' Done':ic('pencil')+' Customize'}</button>`:`<small>${a===null?'Try another collection':collections[avatarTab].title}</small>`}</div></div>
+  <div class="avatar-preview${personalizing||!human?' stay':''}">${a!==null?`<div class="art">${avatarPic(a)}</div>`:''}<div class="about"><div class="words" aria-live="polite">${human||a===null?'':'<small>You’re playing as</small>'}<b>${human?'Your character':a===null?'All taken':E(portraitName(base).split(' · ')[0])}</b>${!human&&a!==null&&portraitName(base).includes(' · ')?`<small>${E(portraitName(base).split(' · ')[1])}</small>`:''}${human?`<button type="button" class="customize" data-a="colors" aria-expanded="${personalizing}">${personalizing?ic('check')+' Done':ic('pencil')+' Customize'}</button>`:a===null?'<small>Try another collection</small>':''}</div><i class="yoke trim"></i></div></div>
   ${human&&personalizing?wardrobe(a):`<div class="picks" role="group" aria-label="Characters" data-k="choices-${avatarTab}">${avatarChoices().map(x => `<button type="button" data-a="face" data-f="${x}" aria-pressed="${a!==null&&x===base}" aria-label="${E(portraitName(x))}" ${!human&&used.includes(String(x))?'disabled':''}>${avatarPic(x===base&&a!==null?a:x)}</button>`).join('')}</div>`}
-  ${taken?'<p class="err" role="status">That look is taken. Try another one.</p>':''}
+  ${taken?'<p class="err" role="status">That look is taken. Try another one.</p>':''}</div>
   <button class="btn gold" ${sending || taken || a===null ? 'disabled' : ''}>${edit ? 'Save character' : 'I’m in'}</button></form>${edit ? '' : link('role', 'Go back', 'data-r=""')}</div>`;
 }
 function playerUI() {
@@ -943,7 +945,7 @@ function draw() {
   const h = role === 'tv' ? tvUI() : role === 'host' ? hostUI() : role === 'join' ? playerUI() : chooseUI();
   tpl.innerHTML = h + sheetUI() + (net.error ? `<p class="offline" role="status">${E(net.error)}</p>` : '');
   morph($('app'), tpl.content); paintPortraits(); document.body.className = `r-${role || 'none'}${sheet && !mainTab() ? ' over' : ''}${document.body.classList.contains('idle') ? ' idle' : ''}`;
-  const look = tvLook(); document.body.dataset.photo = PHOTOS.includes(look.b) ? look.b : ''; document.body.dataset.glow = look.g;
+  const look = tvLook(); document.body.dataset.photo = PHOTOS.includes(look.b) ? look.b : ''; document.body.dataset.glow = role === 'join' && !joined() ? 'off' : look.g;
   document.documentElement.classList.toggle('deep', !role); document.querySelector('meta[name=theme-color]').content = role ? '#0b3b33' : '#07130f';
   for (const v of document.querySelectorAll('video')) if (v.paused) { v.muted = true; v.play().catch(() => {}); }
   const k = document.querySelector('main')?.dataset.k || ''; if (k !== stageKey) { stageKey = k; scrollTo(0, 0); }
@@ -1023,7 +1025,7 @@ async function sendMine(v) { const g = cur(), k = rows(g).find(r => r.p.includes
 async function wact(m, i) { if(sending)return; const w=wheelOn(); if(!w)return; await guard(async()=>{const move={...m, id:w.id, version:w.n}; i !== undefined && i !== '' ? await net.hostWheel({ ...move, for: +i }) : await net.player(me, { wheel: move }); mode=''; guess='';}); }
 const setOn = on => put('setup', { ...S.setup, on });
 const ACT = {
-  role(d) { setRole(d.r); }, close() { if (sheet?.s === 'edit') form = {}; sheet = sheet?.parent || null; nm = null; draw(); },
+  role(d) { noName = false; setRole(d.r); }, close() { if (sheet?.s === 'edit') form = {}; sheet = sheet?.parent || null; nm = null; noName = false; draw(); },
   sheet(d) {
     const parent = mainTab() && !tabs.some(([key])=>key===d.s) ? sheet : null;
     sheet = { s:d.s,i:d.i,view:d.view,detail:d.g,parent }; nm = null; ef = {}; if (d.s === 'games') cat = 'all'; if (d.s === 'phrases') loadPhr(); if (d.s === 'question' && d.i !== undefined) sheet.i = +d.i; if (d.s==='look' || d.s==='self') openPicker(joined()); draw(); document.querySelector('.sheet')?.scrollTo(0, 0); },
@@ -1198,7 +1200,7 @@ document.addEventListener('input', e => {
   const d = e.target.dataset, v = e.target.value;
   if (e.target.id === 'game-search') { sheet.search = v; sheet.detail = null; draw(); return; }
   if(d.pair!==undefined){sheet.pairs[+d.pair][d.lang]=v;return;}
-  if (d.ef) { ef[d.ef] = v; if (d.ef === 'title') draw(); } else if (d.nm) nm = v; else if (d.guess) guess = v;
+  if (d.ef) { ef[d.ef] = v; if (d.ef === 'title') draw(); } else if (d.nm) { nm = v; if (noName && v.trim()) { noName = false; draw(); } } else if (d.guess) guess = v;
   else if (d.m) { if (v === '' || +v < 0 || isNaN(+v)) delete form[d.m]; else form[d.m] = d.m === 'inches' ? +v : d.m === 's' ? Math.round(+v * 10) / 10 : Math.floor(+v); draw(); }
 });
 document.addEventListener('change', e => { const d = e.target.dataset; if (d.ph !== undefined && phr?.[d.ph]) { phr[d.ph][d.w] = e.target.value; savePhr(); } });
@@ -1220,7 +1222,7 @@ document.addEventListener('submit', async e => {
     });
   }
   if (id === 'solveform') { const t = guess.trim(); if (t) { blur(); wact({ solve: t }, e.target.dataset.for); } return; }
-  if (id === 'joinform') { const n = $('nm').value.trim(); if (!n) { $('nm').focus(); return toast('Type your name first.'); } blur();
+  if (id === 'joinform') { const n = $('nm').value.trim(); if (!n) { noName = true; draw(); return $('nm').focus(); } blur();
     const a=selectedAvatar();if(a===null||avatarTaken(a))return toast('Choose an available look first.');
     return guard(async () => { const joinedPlayer = await net.join(n, a), i=joinedPlayer.i, p = clone(S.players); p.names ??= []; p.av ??= []; p.off ??= []; p.names[i] = n; p.av[i] = joinedPlayer.av ?? a; p.off = p.off.filter(x => x !== i); S.players = p; sync(); if (!net.seats.includes(i)) net.seats = [...net.seats, i]; net.me=i; keepMe(i); nm = null; sheet = null; net.refresh?.(); }); }
   const say = t => { const m = $('addmsg') || $('pinmsg'); if (m) m.textContent = t; }, msg = x => (x instanceof TypeError ? 'No internet. Try again.' : x.message);
@@ -1241,6 +1243,8 @@ document.addEventListener('submit', async e => {
 // flick or tap the wheel on your phone to spin it
 let down = null;
 document.addEventListener('pointerdown', e => { if (e.target.closest('.half.go')) down = [e.clientX, e.clientY]; });
+// the button moves once the keyboard closes, so keep the keyboard open until the tap has counted
+document.addEventListener('mousedown', e => { if (e.target.closest('#joinform > .btn')) e.preventDefault(); });
 document.addEventListener('pointerup', () => { if (down) { down = null; const w = wheelOn(); if (w && w.phase === 'spin' && !spinning(w) && w.order[w.turn] === side(w, me)) wact({ spin: 1 }); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) ACT.close(); });
 let idle = 0; const rest = () => { document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('idle'), 3000); }; document.addEventListener('pointermove', rest); rest();
