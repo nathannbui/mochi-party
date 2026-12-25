@@ -3,7 +3,7 @@
   const API = '/api/state', PK = 'gamenight-pin';
   let pin = ''; try { pin = localStorage.getItem(PK) || ''; } catch {}
   let writes = 0, inflight = 0;
-  const net = (window.net = { host: !!pin, error: '', onchange() {}, onlogout() {}, onplays() {}, plays: {}, seats: [], wheel: null, e: undefined, events: [], off: 0, link: location.origin, login, logout });
+  const net = (window.net = { host: !!pin, error: '', onchange() {}, onlogout() {}, onplays() {}, plays: {}, seats: [], wheel: null, quiz: null, e: undefined, events: [], off: 0, link: location.origin, login, logout });
   const setError = e => { if (net.error !== e) { net.error = e; net.onchange(); } };
   async function post(body, p) {
     writes++; // a refresh already on its way is now out of date
@@ -21,6 +21,8 @@
   net.late = n => post({ late: n }, '');
   net.hostWheel = m => post({ wheel: m }, pin);
   net.phrases = list => post({ phrases: list || true }, pin).then(j => j.phrases);
+  net.hostQuiz = m => post({ quiz: m }, pin);
+  net.questions = list => post({ questions: list || true }, pin).then(j => j.questions);
   net.join = (name, av) => post({ player: { token, join: { name, av } } }, '').then(j => j.i);
   net.guest = g => post({ guest: g }, pin).then(j => j.i);
   net.event = m => post({ event: m }, pin).then(j => j.id);
@@ -49,11 +51,11 @@
           net.off = j.now - (sent + Date.now()) / 2;
           if (j.site) net.link = 'https://' + j.site;
           // skip an answer that was already on its way when a score was saved
-          if (at === writes && !inflight) { if (text !== last || !last) { last = text; if (j.e !== net.e) { net.e = j.e; net.plays = {}; net.seats = []; net.wheel = null; } net.events = j.events || []; cb({ metadata: { fromCache: false }, docs: Object.entries(j.docs).map(([id, d]) => ({ id, data: () => d })) }); } }
+          if (at === writes && !inflight) { if (text !== last || !last) { last = text; if (j.e !== net.e) { net.e = j.e; net.plays = {}; net.seats = []; net.wheel = null; net.quiz = null; } net.events = j.events || []; cb({ metadata: { fromCache: false }, docs: Object.entries(j.docs).map(([id, d]) => ({ id, data: () => d })) }); } }
           else last = 'stale';
-          if (last !== 'stale') { net.plays = j.plays || {}; net.seats = j.seats || []; if (!j.wheel || !net.wheel || j.wheel.id !== net.wheel.id || j.wheel.n >= net.wheel.n) net.wheel = j.wheel; net.onplays(); }
+          if (last !== 'stale') { net.plays = j.plays || {}; net.seats = j.seats || []; net.quiz = j.quiz || null; if (!j.wheel || !net.wheel || j.wheel.id !== net.wheel.id || j.wheel.n >= net.wheel.n) net.wheel = j.wheel; net.onplays(); }
         } catch (e) { setError(e instanceof TypeError ? 'No internet. Trying again…' : e.message); }
-        clearTimeout(timer); timer = setTimeout(poll, net.wheel ? 900 : 1500);
+        clearTimeout(timer); timer = setTimeout(poll, net.wheel || net.quiz ? 900 : 1500);
       }
       net.refresh = () => poll();
       document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
