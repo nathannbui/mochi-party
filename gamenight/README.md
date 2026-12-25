@@ -64,7 +64,7 @@ Run `npm test` with Node.js 20 or newer. Run `npm run dev` and open http://127.0
 - `index.html`, `app.js`, `app.css`, `tv.css`: the three views (player, host, TV)
 - `net.js`: talks to the server
 - `api/state.mjs`: the server, including the wheel
-- `bg/`: the photo backgrounds, rendered by `dev/scenes.py`
+- `bg/`: the photo backgrounds, rendered by `dev/scenes.py`; `bg/cups.mp4` is the first screen's film, made by `dev/film.py`
 - `w/`: the Fortune Wheel, rendered by `dev/wheel.py`
 - `k/`: the knitted artwork, drawn by `dev/knit.py`
 - `art/`: game animations and stills, `p0.png` to `p15.png`: characters, `f/`: fonts (OFL licensed)

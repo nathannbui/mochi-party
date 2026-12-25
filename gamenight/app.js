@@ -1,8 +1,8 @@
 // Christmas Game Night. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-38';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-38';
-import { paintPortraits } from './portraits.mjs?v=20261225-38';
+import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-41';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-41';
+import { paintPortraits } from './portraits.mjs?v=20261225-41';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -315,13 +315,16 @@ function draft(g) {
 }
 
 // ================= choosing what this screen is
+const STILL = matchMedia('(prefers-reduced-motion:reduce)').matches;
+// the picture shows first, and the film fades in over it once it really plays
+addEventListener('playing', e => e.target.classList?.add('on'), true);
 function chooseUI() {
   const { n, d } = tonight(), way = (r, i, t, s) => `<button class="way" data-a="role" data-r="${r}">${ic(i)}<span><b>${t}</b><small>${s}</small></span></button>`;
-  return `<main class="choose" data-k="choose"><div class="scene"><i role="img" aria-label="A tower of red cups with a gold star on top"></i></div>
+  return `<main class="choose" data-k="choose"><div class="scene"><i role="img" aria-label="A tower of red cups with a gold star on top">${STILL ? '' : '<video data-k="cups" data-own="1" src="bg/cups.mp4" muted playsinline loop autoplay disablepictureinpicture tabindex="-1" aria-hidden="true"></video>'}</i></div>
   <div class="door"><h1 class="${n.length > 22 ? 'long' : ''}">${E(n)}</h1>${d ? `<p class="day">${day(d)}</p>` : ''}
   <button class="enter" data-a="role" data-r="join"><span><b>I’m playing</b><small>${P.length ? `${P.length === 1 ? '1 person is' : `${P.length} people are`} in` : 'Join on this phone'}</small></span><span class="stack">${P.slice(0, 3).map(i => pic(i)).join('')}</span>${ic('right')}</button>
   <div class="ways">${way('host', 'crown', 'I’m the host', 'Run the games')}${way('tv', 'tv', 'This is the TV', 'Show the game')}</div>
-  ${mochi()}</div><i class="yoke trim"></i></main>`;
+  ${mochi()}</div></main>`;
 }
 // ================= a player's phone
 const joined = () => me >= 0 && P.includes(me) && net.seats.includes(me);
@@ -941,6 +944,7 @@ function draw() {
   tpl.innerHTML = h + sheetUI() + (net.error ? `<p class="offline" role="status">${E(net.error)}</p>` : '');
   morph($('app'), tpl.content); paintPortraits(); document.body.className = `r-${role || 'none'}${sheet && !mainTab() ? ' over' : ''}${document.body.classList.contains('idle') ? ' idle' : ''}`;
   const look = tvLook(); document.body.dataset.photo = PHOTOS.includes(look.b) ? look.b : ''; document.body.dataset.glow = look.g;
+  document.documentElement.classList.toggle('deep', !role); document.querySelector('meta[name=theme-color]').content = role ? '#0b3b33' : '#07130f';
   for (const v of document.querySelectorAll('video')) if (v.paused) { v.muted = true; v.play().catch(() => {}); }
   const k = document.querySelector('main')?.dataset.k || ''; if (k !== stageKey) { stageKey = k; scrollTo(0, 0); }
   fit(); tick(); paint();

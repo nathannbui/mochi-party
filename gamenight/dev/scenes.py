@@ -3,6 +3,7 @@ import bpy, math, random, sys
 import numpy as np
 from mathutils import Vector, Matrix
 name, out = sys.argv[1], sys.argv[2]
+unlit = name == 'cups-unlit'; name = name.removesuffix('-unlit')  # the same picture with the tree lights off, for dev/film.py
 scale = int(sys.argv[3]) if len(sys.argv) > 3 else 100
 samples = int(sys.argv[4]) if len(sys.argv) > 4 else 96
 random.seed(7); rng = np.random.default_rng(7)
@@ -162,7 +163,7 @@ if name == 'forest':
     v = w.node_tree.nodes; sc.world.mist_settings.use_mist = False
     camera((-.6, -11.5, 2.5), (-5.9, 14, 3.4), 36, 26, 1.8)
 if name == 'cups':  # the first screen: a tower of cups on a felt game table
-    sc.render.resolution_x, sc.render.resolution_y = 1290, 1720; sky((.02, .035, .03), .3)
+    sc.render.resolution_x, sc.render.resolution_y = 1080, 1920; sky((.02, .035, .03), .3)
     def lathe(profile, m, seg=128):
         k = len(profile); V = [(r * math.cos(a), r * math.sin(a), z) for a in (2 * math.pi * i / seg for i in range(seg)) for r, z in profile]
         return mesh('lathe', V, [(i * k + j, ((i + 1) % seg) * k + j, ((i + 1) % seg) * k + j + 1, i * k + j + 1) for i in range(seg) for j in range(k - 1)], m)
@@ -187,5 +188,10 @@ if name == 'cups':  # the first screen: a tower of cups on a felt game table
     for k in range(70): inst(ds[k % 3], (rng.uniform(-6, 6), rng.uniform(4.5, 6.5), rng.uniform(.1, 6.5)), (rng.uniform(-.5, .5), rng.uniform(.3, .8), -math.pi / 2 + rng.uniform(-1, 1)), rng.uniform(1.3, 1.9))
     area((0, 1.5, 7), (0, 6, 3), 4, 260, (1, .7, .42)); area((-1.6, -6, 4.4), (0, 0, 3.3), .9, 60, (1, .9, .75))
     area((-3.6, -4, 5.5), (0, 0, 1.4), 2.6, 420, (1, .86, .7)); area((4.5, 2.5, 4), (0, 0, 1.6), 1.6, 330, (1, .66, .38)); area((3.4, -5, 1.8), (0, 0, 1.2), 1.2, 45, (.75, 1, .9))
-    camera((0, -9.4, 2.05), (0, 0, 1.3), 46.5, 9.0, .2)
+    camera((0, -9.4, 2.05), (0, 0, 1.3), 34.5, 9.0, .2); sc.camera.data.shift_y = -.135  # the tower stands in the upper half, the buttons go on the table below
+if unlit:
+    for m in bpy.data.materials:
+        if m.use_nodes and 'Principled BSDF' in m.node_tree.nodes: m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0
+        for n in m.node_tree.nodes if m.use_nodes else []:
+            if n.type == 'EMISSION': n.inputs['Strength'].default_value = 0
 sc.render.image_settings.file_format = 'PNG'; sc.render.filepath = out; bpy.ops.render.render(write_still=True)
