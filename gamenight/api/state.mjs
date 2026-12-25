@@ -28,7 +28,7 @@ const ROOT = 'gamenight3', EVENTS = ROOT + ':events'; // EVENTS holds the list o
 // each game night has its own hash; the first one keeps the original key, so nothing saved before is lost
 const FIRST = 'main', keyOf = id => (id === FIRST ? ROOT : `${ROOT}:e:${id}`);
 const night = new AsyncLocalStorage(), key = () => night.getStore(); // the game night this request is about
-import {MAX_PLAYERS, DUO, GAMES, HOST_SCORED, validateScore, canSubmit, normalizePhrase as plain} from '../rules.mjs';
+import {MAX_PLAYERS, MAX_PHRASES, DUO, GAMES, HOST_SCORED, validateScore, canSubmit, normalizePhrase as plain} from '../rules.mjs';
 import {AVATAR_COUNT, collectionOf, normalizeLook, portraitBase, portraitKey} from '../avatars.mjs';
 const IDS = new Set(['players','tiebreak','live','setup','marquee',...GAMES]);
 const SLOTS = 60;
@@ -426,7 +426,7 @@ async function write(req, body, nights, { no, ok, reply }) {
   if(body.translations){
     if(body.translations!==true){
       const list=body.translations;
-      if(!Array.isArray(list)||list.length!==5||!list.every(p=>[p?.vi,p?.en].every(t=>typeof t==='string'&&t.trim()&&t.length<=60)))return no(400,'Fill in all five phrases and meanings.');
+      if(!Array.isArray(list)||!list.length||list.length>MAX_PHRASES||!list.every(p=>[p?.vi,p?.en].every(t=>typeof t==='string'&&t.trim()&&t.length<=60)))return no(400,'Fill in both sides of every phrase.');
       await redis('HSET',key(),'translations',JSON.stringify(list.map(p=>({vi:p.vi.trim(),en:p.en.trim()}))));
     }
     return ok({translations:(await get('translations'))[0]||[

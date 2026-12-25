@@ -28,8 +28,8 @@ test('Translations are host-only and persist with the TV title after a reset',as
   assert.equal(pairs.length,5);
   assert.equal(pairs.filter(x=>x.vi==='đầu ngu').length,1);
   assert.equal((await api({translations:true})).code,401);
-  assert.equal((await host({translations:pairs.slice(1)})).code,400);
-  pairs[1]={vi:'Tuyết',en:'Snow'};
+  for(const bad of [[],[...pairs,{vi:'Tuyết',en:' '}],Array(51).fill(pairs[0])])assert.equal((await host({translations:bad})).code,400);
+  pairs[1]={vi:'Tuyết',en:'Snow'};pairs.push({vi:'Quà',en:'Gift'},{vi:'Ngôi sao',en:'Star'});
   assert.equal((await host({translations:pairs})).code,200);
   await host({id:'marquee',data:{title:'Bùi Family Christmas'}});
   await host({reset:'all'});

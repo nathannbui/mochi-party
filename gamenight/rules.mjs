@@ -5,6 +5,7 @@ export const MAX_COUNT = 999;
 export const MATCH_CHOICES = [0, 1, 2, 3, 5]; // a unique five-item permutation can't have exactly four matches
 export const RACES = new Set(['icefish','relay']);
 export const DUELS = new Set(['crush','plow']);
+export const MAX_PHRASES = 50; // Vietnamese phrases in one game
 export const HOST_SCORED = new Set([...RACES,...DUELS,'vietnamese','onbeat','quiz']);
 export const DUO = new Set([...RACES,'toss', 'candy', 'pants', 'hum']);
 export const COUNT_GAMES = new Set(['shiver','snowman','snowblower', 'candles', 'scoop', 'spoon', 'straw', 'fish', 'bells', 'wrap', 'mitten', 'toss', 'pants', 'hum']);
@@ -70,7 +71,7 @@ export function scoreValue(game, v) {
   if (!v) return null;
   if (v.give) return -1e9;
   if (RACES.has(game)) return integer(v.place,1,2) ? -v.place : null;
-  if (game==='onbeat' || game==='vietnamese') return integer(v.n,0,game==='onbeat'?8:5) ? v.n : null;
+  if (game==='onbeat' || game==='vietnamese') return integer(v.n,0,game==='onbeat'?8:MAX_PHRASES) ? v.n : null;
   if (DUELS.has(game)) return integer(v.place, 1, MAX_PLAYERS) ? -v.place : null;
   if (game === 'march') {
     const inches = distanceInches(v);
