@@ -52,6 +52,19 @@ test('Host-judged games reject player submissions and snowman turns are individu
     assert.equal((await submit(0,g)).code,['shiver','snowman'].includes(g)?200:400);
   }
 });
+test('People can share a human character but not a name, and mascots stay one of a kind',async()=>{
+  const {id}=(await host({event:{save:{n:'Sharing',d:'2026-12-27'}}})).data;
+  const first=(await api()).data.e;await host({event:{open:id}});
+  const join=(i,name,av)=>player(i,{join:{name,av}});
+  const look={...originalLook(20),cut:1};
+  assert.equal((await join(50,'Ann',20)).data.av,20);
+  assert.equal((await join(51,'Bob',20)).data.av,20);
+  for(const [i,n] of [[52,'Cam'],[53,'Dee']])assert.deepEqual((await join(i,n,look)).data.av,look);
+  assert.equal((await join(54,'ann',21)).code,409);
+  assert.equal((await join(54,'Eve',0)).data.av,0);
+  assert.notEqual((await join(55,'Fay',0)).data.av,0);
+  await host({event:{open:first}});await host({event:{drop:id}});
+});
 test('Even and odd groups split into exactly two balanced teams',()=>{
   for(let n=2;n<=16;n++){
     const p=Array.from({length:n},(_,i)=>i), t=drawTwoTeams(p);

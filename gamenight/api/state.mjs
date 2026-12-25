@@ -29,7 +29,7 @@ const ROOT = 'gamenight3', EVENTS = ROOT + ':events'; // EVENTS holds the list o
 const FIRST = 'main', keyOf = id => (id === FIRST ? ROOT : `${ROOT}:e:${id}`);
 const night = new AsyncLocalStorage(), key = () => night.getStore(); // the game night this request is about
 import {MAX_PLAYERS, DUO, GAMES, HOST_SCORED, validateScore, canSubmit, normalizePhrase as plain} from '../rules.mjs';
-import {AVATAR_COUNT, normalizeLook, portraitKey} from '../avatars.mjs';
+import {AVATAR_COUNT, collectionOf, normalizeLook, portraitBase, portraitKey} from '../avatars.mjs';
 const IDS = new Set(['players','tiebreak','live','setup','marquee',...GAMES]);
 const SLOTS = 60;
 const MAX_WRONG = 30; // wrong PINs per home network every 5 minutes (guests on your wifi share this)
@@ -172,10 +172,11 @@ const withWheel = fn => locked(async () => {
 // ---- the guest list. names[i], av[i] (character) and off (people who left) stay in step.
 const tidyName = n => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 18);
 const here = p => p.names.map((_, i) => i).filter(i => !p.off.includes(i));
+// People may share a human character, since names are never the same. Mascots stay one of a kind.
 function face(p,want,i){
   const used=new Set(here(p).filter(x=>x!==i).map(x=>portraitKey(p.av[x])));
   const a=Number.isInteger(want)&&want>=0&&want<AVATAR_COUNT ? want : normalizeLook(want);
-  if (a!=null && !used.has(portraitKey(a)))return a;
+  if (a!=null && (collectionOf(portraitBase(a))==='human' || !used.has(portraitKey(a))))return a;
   for(let n=0;n<AVATAR_COUNT;n++)if(!used.has(String(n)))return n;
   return 0;
 }

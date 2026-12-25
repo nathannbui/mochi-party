@@ -25,7 +25,7 @@ Do steps 3 and 4 above, then run `npx vercel --prod` again.
 
 1. **TV:** open the link on the TV or a laptop plugged into it, and choose **This is the TV**.
 2. **Your phone:** open the link, choose **I'm the host** and enter the PIN. Tap **Join as host** if you are.
-3. **Everyone else:** scan the code on the TV, type a name and pick a character. For someone without a phone, tap **Add player** on the host's phone.
+3. **Everyone else:** scan the code on the TV, type a name and pick a character. People can share a human character, but everyone needs their own name. For someone without a phone, tap **Add player** on the host's phone.
 4. Tap **Start game night**. From there the yellow button at the bottom is always the next step.
 
 Only the host approves scores. **Send back** lets that player enter it again.

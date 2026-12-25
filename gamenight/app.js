@@ -1,8 +1,8 @@
 // Christmas Game Night. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-23';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-23';
-import { paintPortraits } from './portraits.mjs?v=20261225-23';
+import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-24';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-24';
+import { paintPortraits } from './portraits.mjs?v=20261225-24';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -206,6 +206,8 @@ const avatarChoices = (tab=avatarTab) => {
   return Array.from({length:count},(_,i)=>start+i);
 };
 const usedAvatars = () => P.filter(i=>i!==me).map(i=>portraitKey(face(i)));
+// People may share a human character. Mascots stay one of a kind.
+const avatarTaken = a => collectionOf(portraitBase(a))!=='human'&&usedAvatars().includes(portraitKey(a));
 function selectedAvatar(){
   const used=usedAvatars();
   if(avatarTab!=='human'){
@@ -318,12 +320,12 @@ function chooseUI() {
 const joined = () => me >= 0 && P.includes(me) && net.seats.includes(me);
 function joinUI(edit) {
   const used=usedAvatars(), a=selectedAvatar(), human=avatarTab==='human', base=portraitBase(a);
-  const taken=a!==null&&used.includes(portraitKey(a));
+  const taken=a!==null&&avatarTaken(a);
   return `<div class="card join">${edit ? '' : `<p class="lab">${E(tonight().n)}${tonight().d ? `<br>${day(tonight().d)}` : ''}</p>`}<h1>${edit?'Change your look':'Join the party'}</h1><form id="joinform"><label for="nm">Your name</label><input id="nm" data-nm="1" maxlength="18" autocomplete="given-name" placeholder="Type your name" value="${E(nm ?? (edit ? name(me) : ''))}">
   <div class="avatar-tabs" role="group" aria-label="Character type">${Object.entries(collections).map(([key,{title:label}])=>`<button type="button" data-a="avatarTab" data-tab="${key}" aria-pressed="${avatarTab===key}">${label}</button>`).join('')}</div>
   <div class="avatar-preview${personalizing&&human?' expanded':!human?' fixed-preview':''}">${a!==null?avatarPic(a):''}<div aria-live="polite"><b>${human?'Your character':a===null?'All taken':E(portraitName(base))}</b>${human?`<button type="button" class="customize" data-a="colors" aria-expanded="${personalizing}">${personalizing?ic('check')+' Done':ic('pencil')+' Customize'}</button>`:`<small>${a===null?'Try another collection':collections[avatarTab].title}</small>`}</div></div>
   ${human&&personalizing?wardrobe(a):`<div class="picks" role="group" aria-label="Characters" data-k="choices-${avatarTab}">${avatarChoices().map(x => `<button type="button" data-a="face" data-f="${x}" aria-pressed="${a!==null&&x===base}" aria-label="${E(portraitName(x))}" ${!human&&used.includes(String(x))?'disabled':''}>${avatarPic(x===base&&a!==null?a:x)}</button>`).join('')}</div>`}
-  ${taken?'<p class="err" role="status">That look is taken. Try another style or color.</p>':''}
+  ${taken?'<p class="err" role="status">That look is taken. Try another one.</p>':''}
   <button class="btn gold" ${sending || taken || a===null ? 'disabled' : ''}>${edit ? 'Save character' : 'I’m in'}</button></form>${edit ? '' : link('role', 'Go back', 'data-r=""')}</div>`;
 }
 function playerUI() {
@@ -986,7 +988,6 @@ const ACT = {
     if(avatarTab!=='human')presetDraft[avatarTab]=base;
     else {
       humanDraft=normalizeLook({...originalLook(base),...humanDraft,base});
-      if(usedAvatars().includes(portraitKey(humanDraft)))personalizing=true;
     }
     draw();
   },
@@ -1172,7 +1173,7 @@ document.addEventListener('submit', async e => {
   }
   if (id === 'solveform') { const t = guess.trim(); if (t) { blur(); wact({ solve: t }, e.target.dataset.for); } return; }
   if (id === 'joinform') { const n = $('nm').value.trim(); if (!n) { $('nm').focus(); return toast('Type your name first.'); } blur();
-    const a=selectedAvatar();if(a===null||usedAvatars().includes(portraitKey(a)))return toast('Choose an available look first.');
+    const a=selectedAvatar();if(a===null||avatarTaken(a))return toast('Choose an available look first.');
     return guard(async () => { const joinedPlayer = await net.join(n, a), i=joinedPlayer.i, p = clone(S.players); p.names ??= []; p.av ??= []; p.off ??= []; p.names[i] = n; p.av[i] = joinedPlayer.av ?? a; p.off = p.off.filter(x => x !== i); S.players = p; sync(); if (!net.seats.includes(i)) net.seats = [...net.seats, i]; net.me=i; keepMe(i); nm = null; sheet = null; net.refresh?.(); }); }
   const say = t => { const m = $('addmsg') || $('pinmsg'); if (m) m.textContent = t; }, msg = x => (x instanceof TypeError ? 'No internet. Try again.' : x.message);
   if (id === 'pinform') { const p = $('pin').value.trim(); if (!p) return; try { await net.login(p); blur(); push(); draw(); } catch (x) { say(msg(x)); } }
