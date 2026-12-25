@@ -1,8 +1,8 @@
 // Mochi Party. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-52';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-52';
-import { paintPortraits } from './portraits.mjs?v=20261225-52';
+import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-59';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-59';
+import { paintPortraits } from './portraits.mjs?v=20261225-59';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -603,7 +603,7 @@ function hostSetup(n){
       <div class="guests">${roster}${!joined()&&P.length<MAXP?`<button class="guest add" data-a="sheet" data-s="self">${ic('people')}<b>Join as host</b></button>`:''}</div>
     </section>
     <section class="panel queue"><div class="panel-head"><h2>Lineup <small>${GAMES.length}</small></h2><button data-a="sheet" data-s="games">Edit games ${ic('right')}</button></div>
-      ${next.slice(0,3).map((g,i)=>`<button class="peek" data-a="sheet" data-s="games" data-g="${g.id}">${art(g.id,'',false)}<span><b>${g.n}</b><small>${i===0?'<strong>Next</strong> ':''}${gameSummary(g)}</small></span>${ic('right')}</button>`).join('')||'<p>All games complete</p>'}
+      ${next.slice(0,5).map((g,i)=>`<button class="peek ${i>2?'more':''}" data-a="sheet" data-s="games" data-g="${g.id}">${art(g.id,'',false)}<span><b>${g.n}</b><small>${i===0?'<strong>Next</strong> ':''}${gameSummary(g)}</small></span>${ic('right')}</button>`).join('')||'<p>All games complete</p>'}
       <button class="browse" data-a="sheet" data-s="games" data-view="library">${ic('plus')} Add games</button>
     </section>
   </div>${mochi()}`;
@@ -619,12 +619,13 @@ function hostSettings(){
       ${setting('invite','people','Join code',url())}
     </section>
     <section class="panel"><h2>Games</h2>
-      ${setting('games','games','Lineup & timers','Change order, add games or set time limits')}
+      ${setting('games','games','Lineup & timers','Order, games and time limits')}
       ${setting('questions','pencil','Quiz questions','Edit questions and answers')}
       ${setting('phrases','star','Fortune Wheel','Edit the phrases and hints')}
       ${step()==='translate'?'<p>Finish the current round to edit translations.</p>':`<button class="setup-row" data-a="editPhrases"><span class="setup-icon">${ic('pencil')}</span><span><b>Vietnamese phrases</b><small>Add, edit or delete phrases</small></span>${ic('right')}</button>`}
+      ${setting('reset','reset','Start over','Clear the scores, or everyone too')}
     </section>
-    <section class="panel session"><h2>Session</h2><button data-a="sheet" data-s="reset">Start over</button><button data-a="signout">Sign out as host</button></section></div>${mochi()}`;
+    </div><button class="link" data-a="signout">Sign out as host</button>${mochi()}`;
 }
 
 function stageHost(s) {
@@ -678,7 +679,7 @@ function sheetUI() {
   if (s === 'design') h = designUI();
   if (s === 'invite') h = `<h1>Scan to join</h1><div class="qr join-large">${qr()}</div><p class="url">${E(url())}</p><p class="fine">Scan with your phone’s camera and enter your name.</p>`;
   if (s === 'tvhelp') h = `<h1>Set up the TV</h1><ol class="steps"><li>On the TV or a laptop plugged into it, open <b>${E(url())}</b></li><li>Choose <b>This is the TV</b></li><li>That’s it. The TV follows along by itself.</li></ol>${btn('sheet', 'Edit TV opening title', 'soft', 'data-s="title"')}`;
-  if (s === 'players') h = `<h1>Players</h1><div class="guests">${P.map(guestTile).join('')}${P.length < MAXP ? `<button class="guest add" data-a="sheet" data-s="add">${ic('plus')}<b>Add</b><small>No phone needed</small></button>` : ''}</div><div class="qr sm">${qr()}</div><p class="url">${E(url())}</p>`;
+  if (s === 'players') h = `<h1>Players</h1><div class="people"><div class="panel"><div class="guests">${P.map(guestTile).join('')}${P.length < MAXP ? `<button class="guest add" data-a="sheet" data-s="add">${ic('plus')}<b>Add</b><small>No phone needed</small></button>` : ''}</div></div><div class="join-box"><div class="qr sm">${qr()}</div><p class="url">${E(url())}</p></div></div>`;
   if (s === 'add') h = `<h1>Add someone without a phone</h1><p>You’ll type in their scores for them.</p><form id="addform"><label for="addnm">Their name</label><input id="addnm" maxlength="18" autocomplete="off" placeholder="Name"><p class="err" id="addmsg" role="alert"></p><button class="btn gold">Add them</button></form>`;
   if (s === 'guest') { const i = +sheet.i; h = P.includes(i) ? `<div class="big">${pic(i)}</div><form id="nameform"><label for="gnm">Name</label><input id="gnm" maxlength="18" autocomplete="off" value="${E(name(i))}"><p class="err" id="addmsg" role="alert"></p><button class="btn gold">Save name</button></form>${net.seats.includes(i) && i !== me ? btn('gfree', 'They got a new phone', 'soft') : ''}${btn('gdrop', `Remove ${E(name(i))}`, 'soft')}` : '<h1>They left the party</h1>'; }
   if (s === 'look' || s === 'self') h = joinUI(joined());
