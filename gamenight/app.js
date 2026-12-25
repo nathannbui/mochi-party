@@ -1,8 +1,8 @@
 // Mochi Party. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig, DICE_GAMES } from './rules.mjs?v=20261225-63';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-63';
-import { paintPortraits } from './portraits.mjs?v=20261225-63';
+import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig, DICE_GAMES } from './rules.mjs?v=20261225-64';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-64';
+import { paintPortraits } from './portraits.mjs?v=20261225-64';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -535,7 +535,7 @@ const DESIGNS = [
   ['Pine glow', { s: 'glass', c: 'pine', t: 'deer', b: 'lights', l: 'big', g: 'on' }],
 ].map(([n, o]) => [n, { g: 'off', ...o }]);
 const PHOTOS = ['tree', 'cabin', 'table', 'snow'];
-const mochi = (light = false) => `<p class="mochi"><span>Powered by</span> <img src="k/mochi${light ? '-dark' : ''}.webp" alt="Mochi" width="720" height="290"></p>`;
+const mochi = (light = false) => `<p class="mochi"><img src="k/powered-by-mochi${light ? '-dark' : ''}.webp" alt="Powered by Mochi" width="720" height="290"></p>`;
 const tvLook = (l = S.setup?.tv) => Object.fromEntries(Object.entries(TVLOOK).map(([k, [, o]]) => [k, Object.hasOwn(o, l?.[k]) ? l[k] : DESIGNS[0][1][k]]));
 const lookAttrs = l => Object.entries(tvLook(l)).map(([k, v]) => `data-${k}="${v}"`).join(' ');
 const SAMPLES = { lobby: 'Welcome', game: 'Game', scores: 'Scores' };
