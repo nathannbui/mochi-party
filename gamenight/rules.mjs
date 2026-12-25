@@ -56,6 +56,8 @@ export function validateScore(game, value, duration = 300) {
 export function elapsed(clock, now) {
   return clock ? (clock.acc + (clock.on ? now - clock.t0 : 0)) / 1000 : 0;
 }
+// what a score looks like, so screens and the server can tell when it changed
+export const sig = v => (!v ? '' : v.give ? 'g' : v.out ? 'x' + (v.c ?? '') : v.t ? v.t.join() : v.inches !== undefined ? 'in' + v.inches : v.cm !== undefined ? 'cm' + v.cm : v.place !== undefined ? 'place' + v.place : v.n !== undefined ? 'n' + v.n : `s${v.s}d${v.d || 0}`);
 export function canSubmit(game, live, now, value) {
   if (HOST_SCORED.has(game) || !live || live.g !== game) return false;
   if (live.step === 'score') return true;

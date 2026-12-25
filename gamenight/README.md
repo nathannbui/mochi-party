@@ -24,12 +24,12 @@ Do steps 3 and 4 above, then run `npx vercel --prod` again.
 ## At the party
 
 1. **TV:** open the link on the TV or a laptop plugged into it, and choose **This is the TV**.
-2. **Your phone:** open the link, choose **I'm the host** and enter the PIN. Tap **Join as host** if you are.
-3. **Everyone else:** scan the code on the TV, type a name and pick a character. People can share a human character, but everyone needs their own name. Everyone gets a short entrance on the TV, one after another. For someone without a phone, tap **Add player** on the host's phone.
-4. Tap **Start game night**. From there the yellow button at the bottom is always the next step.
+2. **Your phone:** open the link, choose **I'm the host** and enter the PIN. Tap **I’m playing too** if you are.
+3. **Everyone else:** scan the code on the TV, type a name and pick a character. People can share a human character, but everyone needs their own name. Everyone gets a short entrance on the TV, one after another. For someone without a phone, tap **Add player** on the host's phone; the box stays open so you can add several.
+4. Tap **Start game night**. From there the yellow button at the bottom is always the next step. **TV screen** in the menu shows whether the TV is connected and how to connect it.
 
-Only the host approves scores. **Send back** lets that player enter it again.
-The host tabs stay visible throughout the night. Use **Tonight** to edit the TV opening title or share the join code. During play this tab becomes **Live**. **Games** controls order and timers, **Players** manages the roster, and **Scores** shows standings. **Settings** includes game editors, display options and reset controls.
+Only the host approves scores. Until then, players can fix what they sent. **Ask again** sends a score back to them. If someone never sends one, **Finish without** counts it as 0, with an undo.
+The host tabs stay visible throughout the night. Use **Tonight** to see what is ready, edit the game night or share the join code. During play this tab becomes **Live**. **Games** controls order and timers, **Players** manages the roster, and **Scores** shows standings. **Settings** includes game editors, display options and reset controls.
 
 ## Christmas Olympics
 

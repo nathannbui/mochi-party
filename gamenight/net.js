@@ -3,7 +3,7 @@
   const API = '/api/state', PK = 'gamenight-pin';
   let pin = ''; try { pin = localStorage.getItem(PK) || ''; } catch {}
   let writes = 0, inflight = 0, refresh = () => {};
-  const net = (window.net = { host: !!pin, error: '', onchange() {}, onlogout() {}, onplays() {}, plays: {}, seats: [], me: null, quiz: null, e: undefined, events: [], wheel: null, off: 0, link: location.origin, login, logout });
+  const net = (window.net = { host: !!pin, error: '', onchange() {}, onlogout() {}, onplays() {}, plays: {}, seats: [], me: null, quiz: null, e: undefined, events: [], wheel: null, off: 0, tv: false, screen: '', link: location.origin, login, logout });
   const setError = e => { if (net.error !== e) { net.error = e; net.onchange(); } };
   async function post(body, p) {
     writes++; inflight++;
@@ -43,7 +43,7 @@
         const at = writes, sent = Date.now();
         try {
           if (document.hidden && had) return;
-          const r = await fetch(API + (had ? '?h=' + had.h : ''), { cache: 'no-store', headers:{'x-player-token':token} });
+          const r = await fetch(API + (had ? '?h=' + had.h : ''), { cache: 'no-store', headers:{'x-player-token':token, ...(net.screen === 'tv' ? { 'x-screen': 'tv' } : {})} });
           let j = await r.json().catch(() => ({}));
           if (j.same && had) j = { ...had, now: j.now };
           if (!r.ok || !j.docs) throw new Error(j.error || 'Can’t reach the scoreboard. Trying again…');
@@ -52,7 +52,7 @@
           if (at !== writes || inflight) { had = null; queued = true; return; }
           had = j; net.e = j.e; net.events = j.events || [];
           // Update the complete snapshot before notifying either subscriber.
-          net.plays = j.plays || {}; net.seats = j.seats || []; net.me=Number.isInteger(j.me)?j.me:null;
+          net.plays = j.plays || {}; net.seats = j.seats || []; net.tv = !!j.tv; net.me=Number.isInteger(j.me)?j.me:null;
           net.wheel = j.wheel || null; net.quiz = j.quiz || null;
           const text = JSON.stringify([j.e, j.events, j.docs]);
           if (text !== last || !last) { last = text; cb({ metadata: { fromCache: false }, docs: Object.entries(j.docs).map(([id, d]) => ({ id, data: () => d })) }); }

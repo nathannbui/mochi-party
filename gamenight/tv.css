@@ -146,7 +146,7 @@
 :is(#tv,.tvp) .race-teams{gap:28px;max-width:1350px}:is(#tv,.tvp) .race-teams>section{gap:14px;padding:32px;border-radius:28px}:is(#tv,.tvp) .race-teams h3{font-size:36px;margin-bottom:10px}:is(#tv,.tvp) .race-teams section div{font-size:30px;gap:18px}:is(#tv,.tvp) .race-teams section div>span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}:is(#tv,.tvp) .race-teams .pic{width:60px;height:60px}
 
 /* the host's small preview of the opening title */
-.sign-preview{height:auto;width:100%;aspect-ratio:2.1;border-radius:14px;overflow:hidden}.sign-preview.tvp .yoke{left:0;right:0;height:30%}.sign-preview .sign-content{inset:36% 6% 8%}.sign-preview p{color:var(--acc);font-weight:700;margin-top:1.4cqw;font-size:3.6cqw}
+.sign-preview{height:auto;width:100%;aspect-ratio:2.1;border-radius:14px;overflow:hidden}:is(#tv,.tvp).sign-preview .yoke{left:0;right:0;height:30%}.sign-preview .sign-content{inset:36% 6% 8%}.sign-preview p{color:var(--acc);font-weight:700;margin-top:1.4cqw;font-size:3.6cqw}
 @media(prefers-reduced-motion:reduce){.frame:not(.landscape){width:900px;height:450px;top:275px}}
 
 :is(#tv,.tvp) .mochi{--w:184px;grid-column:1/-1;justify-self:center;margin:0;color:var(--fg)}
@@ -189,3 +189,7 @@
 .sign-content h1{padding-bottom:.12em}
 .mini[data-b=fall]>.sky{zoom:.3}
 :is(#tv,.tvp) .cup-stage.card{border-radius:44px;padding:44px 32px;background:var(--surf);box-shadow:var(--surf-sh);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+/* who still owes a score */
+.scoring .cast>.wait{opacity:.42}.scoring .cast>.sent em{color:var(--acc);font-weight:800}
+/* before anyone touches the TV page it cannot make a sound */
+.sound-hint{position:absolute;z-index:6;left:50%;top:14px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:26px;background:#000c;color:#fff;font-weight:700;font-size:16px;white-space:nowrap;box-shadow:0 10px 30px #000a}.sound-hint .ic{width:22px;height:22px}
