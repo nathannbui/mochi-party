@@ -72,9 +72,17 @@
 :is(#tv,.tvp) .ring{width:430px;height:430px}:is(#tv,.tvp) .ring{border-radius:50%;background:var(--inbg);box-shadow:var(--in)}:is(#tv,.tvp) .ring circle{stroke:color-mix(in srgb,var(--fg) 12%,transparent)}:is(#tv,.tvp) .ring .arc{stroke:var(--acc)}:is(#tv,.tvp) .ring b{font-size:150px}:is(#tv,.tvp) .ring.hot .arc{stroke:#ff6379}:is(#tv,.tvp) .ring.hot b{color:color-mix(in srgb,#ff3b58 55%,var(--fg))}
 :is(#tv,.tvp) .three{font-size:380px;color:var(--acc);line-height:1}
 .game{gap:34px}:is(#tv,.tvp) .game h1{font-size:68px}
-.crew{display:flex;flex-wrap:wrap;gap:16px 30px}.crew>span{display:flex;align-items:center;gap:14px;font-size:28px}:is(#tv,.tvp) .crew .pic{width:62px;height:62px}
-:is(#tv,.tvp) .crew .sent .pic{box-shadow:0 0 0 5px var(--acc)}.crew .ok{color:var(--acc)}:is(#tv,.tvp) .crew .ok .pic{box-shadow:0 0 0 5px var(--acc)}.crew .give{opacity:.55}.crew em{font-size:24px}
-.crew.many{gap:12px 22px}.crew.many>span{font-size:23px;gap:10px}:is(#tv,.tvp) .crew.many .pic{width:48px;height:48px}.crew p{font-size:30px}
+/* the clock, the game's name and the players all line up on the middle of the left half */
+.game{align-items:center;text-align:center}.game:has(+.frame.landscape){width:720px}:is(#tv,.tvp) .game .up{text-align:center}:is(#tv,.tvp) .game .solo-turn{align-self:center;text-align:left}
+/* people as an even grid: face above name, never a ragged wrap */
+.cast{--gap:8px;display:flex;flex-wrap:wrap;justify-content:center;gap:18px var(--gap);width:min(100%,calc(var(--n)*172px + 40px));padding:22px 20px 18px;border-radius:36px;background:var(--surf);box-shadow:var(--surf-sh);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.cast>span{container-type:inline-size;flex:0 0 calc((100% - (var(--n) - 1)*var(--gap))/var(--n) - .1px);position:relative;display:grid;justify-items:center;align-content:start;gap:9px;min-width:0;text-align:center}.cast b{--f:25px;max-width:100%;font-size:clamp(12px,100cqw/(var(--w)*.7),var(--f));line-height:1.15;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+:is(#tv,.tvp) .cast .pic{width:84px;height:84px}:is(#tv,.tvp) .cast .faces.n2 .pic{width:70px;height:70px}:is(#tv,.tvp) .cast .faces.n3 .pic{width:58px;height:58px}
+.cast .faces:not(.n1)+b{-webkit-line-clamp:3}.cast.two b{--f:22px}:is(#tv,.tvp) .cast.two .pic{width:72px;height:72px}:is(#tv,.tvp) .cast.two .faces.n2 .pic{width:62px;height:62px}:is(#tv,.tvp) .cast.two .faces.n3 .pic{width:50px;height:50px}
+.cast.tight{--gap:4px;row-gap:16px;padding-inline:12px}.cast.tight b{--f:20px}:is(#tv,.tvp) .cast.tight .pic{width:66px;height:66px}
+:is(#tv,.tvp) .cast :is(.ok,.sent) .pic{box-shadow:0 0 0 5px var(--acc)}.cast .ok b{color:var(--acc)}.cast .give{opacity:.55}.cast em{font-size:20px;line-height:1}
+.cast>span>svg,.cast .tally{position:absolute;top:-8px;left:calc(50% + 16px);min-width:36px;height:36px;padding:6px;border-radius:20px;background:var(--acc);color:#12302a;box-shadow:0 3px 8px #0006;text-shadow:none}[data-c=snow] .cast>span>svg,[data-c=snow] .cast .tally{color:#fff}.cast .tally{display:grid;place-items:center;padding:0 9px;font-size:21px;font-weight:800}
+.intro:has(.cast.two) .scan{display:none}.game:has(.cast.two){gap:26px}:is(#tv,.tvp) .game:has(.cast.two) .ring,:is(#tv,.tvp) .game:has(.solo-turn) .ring{width:380px;height:380px}:is(#tv,.tvp) .game:has(.solo-turn):has(.cast.two){gap:18px}:is(#tv,.tvp) .game:has(.solo-turn):has(.cast.two) .ring{width:300px;height:300px}:is(#tv,.tvp) .game:has(.solo-turn):has(.cast.two) .ring b{font-size:110px}
 .scan{display:flex;align-items:center;gap:20px;font-size:25px;color:var(--soft);margin-top:6px}.scan svg{width:150px;height:150px;border-radius:12px;flex:none}.scan b{display:block;color:var(--fg)}
 :is(#tv,.tvp) .round-details{gap:10px 26px}:is(#tv,.tvp) .round-details span{font-size:28px;color:var(--soft)}:is(#tv,.tvp) .round-details span+span{padding-left:26px;border-color:var(--rule)}
 :is(#tv,.tvp) .solo-turn{justify-self:start;align-self:start;gap:24px;padding:14px 32px 14px 18px;border-radius:24px;background:#ffc63d;color:var(--ink)}:is(#tv,.tvp) .solo-turn .pic{width:84px;height:84px}:is(#tv,.tvp) .solo-turn small{font-size:24px}:is(#tv,.tvp) .solo-turn b{font-size:38px}
@@ -88,8 +96,8 @@
 .pod{width:349px;display:grid;justify-items:center;text-align:center;gap:8px;font-size:32px;line-height:1.2;animation:rise .8s var(--ease) backwards}.pod.p1{animation-delay:.9s}.pod.p2{animation-delay:.45s}@keyframes rise{from{transform:translateY(140px);opacity:0}}
 .pod small{font-size:26px;color:var(--soft);font-weight:500}:is(#tv,.tvp) .pod .pic{width:150px;height:150px}:is(#tv,.tvp) .pod .faces.n2 .pic{width:122px;height:122px}:is(#tv,.tvp) .pod .faces.n3 .pic{width:98px;height:98px}
 .pod>div{width:100%;margin-top:10px;border-radius:26px;background:#ffc63d;color:var(--ink);box-shadow:inset 0 4px 0 #ffffff99,0 26px 50px -18px #000a;display:grid;place-items:start center;padding-top:26px}.pod strong{font:400 66px/1 var(--d)}
-.pod.p1>div{height:310px}.pod.p2>div{height:215px;background:#eef3f1}.pod.p3>div{height:145px;background:#a3182f;color:#fff}
-.rest{display:flex;flex-wrap:wrap;gap:12px 28px}.rest>span{display:flex;align-items:center;gap:12px;font-size:26px}.rest .pic,.rest .faces .pic{width:52px;height:52px}.rest em{font-weight:800;color:var(--acc)}.rest.many{gap:8px 22px}.rest.many>span{font-size:22px;gap:10px}.rest.many .pic,.rest.many .faces .pic{width:42px;height:42px}
+.pod.p1>div{height:310px}.pod.p2>div{height:215px;background:#eef3f1}.pod.p3>div{height:145px;background:#a3182f;color:#fff}.res:has(.cast.two) .pod.p1>div{height:205px}.res:has(.cast.two) .pod.p2>div{height:150px}.res:has(.cast.two) .pod.p3>div{height:105px}.res:has(.cast.two) .pod>div{padding-top:20px}
+
 
 /* the winner */
 .champ{position:absolute;left:0;width:1240px;top:0;bottom:76px;display:grid;justify-items:center;align-content:center;gap:18px;text-align:center}
@@ -123,7 +131,7 @@
 /* quiz */
 .quiz{position:absolute;inset:50px 110px 100px;display:flex;flex-direction:column;justify-content:center;gap:34px}.quiz .qhead{justify-content:flex-start;gap:26px;min-height:80px}:is(#tv,.tvp) .quiz h1{font-size:76px}:is(#tv,.tvp) .quiz h1.long{font-size:58px}:is(#tv,.tvp) .quiz .wt{min-width:110px;height:80px;font-size:40px;border-radius:20px}
 .quiz .tiles{grid-template-columns:1fr 1fr;gap:26px}.quiz .tile{min-height:150px;padding:20px 30px 20px 22px;gap:24px;border-radius:26px;font-size:42px;box-shadow:inset 0 -9px 0 #0003}.quiz .tile i{width:88px;height:88px;border-radius:20px;font-size:40px}.quiz .tile em{max-width:270px;justify-content:flex-end}:is(#tv,.tvp) .quiz .tile .pic{width:56px;height:56px}.quiz .tile.right{outline-width:9px;outline-offset:4px}
-.quiz .crew{margin-top:10px}.quiz .crew em{font-weight:800}
+.quiz .cast{align-self:center;margin-top:6px}
 
 /* pairs */
 :is(#tv,.tvp) .cup-stage{width:100%;background:none;box-shadow:none;color:var(--fg);padding:0;gap:34px}:is(#tv,.tvp) .cup-stage p,:is(#tv,.tvp) .cup-pair strong{font-size:36px}:is(#tv,.tvp) .cup-stage .fine{color:var(--soft)}
@@ -143,7 +151,7 @@
 
 :is(#tv,.tvp) .mochi{--w:184px;grid-column:1/-1;justify-self:center;margin:0;color:var(--fg)}
 :is(#tv,.tvp) .pods>p{align-self:center;font:400 52px/1.2 var(--d);color:var(--fg2)}
-:is([data-b=tree],[data-b=cabin],[data-b=table]):not([data-c=snow])>.stage :is(.sign-content,.duel .crowd b,.intro,.res>h1,.rest,.crew,.duel,.champ){text-shadow:0 2px 14px #000a}.intro :is(.race-teams,.solo-turn),.pod>div{text-shadow:none}
+:is([data-b=tree],[data-b=cabin],[data-b=table]):not([data-c=snow])>.stage :is(.sign-content,.duel .crowd b,.intro,.res>h1,.cast,.duel,.champ){text-shadow:0 2px 14px #000a}.intro :is(.race-teams,.solo-turn),.pod>div{text-shadow:none}
 
 /* starting screen layouts (l); the plain rules above are "Big title" */
 :is([data-l=center],[data-l=code],[data-l=wall]) .shelf{background:none!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;padding:0!important}
@@ -180,3 +188,4 @@
 .tvp.mini[data-v=scores] .chip+.chip{left:auto;right:8%;width:32%;height:70%;bottom:19%;border-radius:60px;background:var(--surf);box-shadow:var(--surf-sh)}.tvp.mini[data-v=scores] .chip+.chip::after{display:block;inset:18% 18% auto;height:10%;box-shadow:0 100px 0 var(--fg2),0 180px 0 var(--fg2)}.tvp.mini[data-v=scores]:not(.solo-chip) .chip:not(.chip+.chip)::after{display:none}
 .sign-content h1{padding-bottom:.12em}
 .mini[data-b=fall]>.sky{zoom:.3}
+:is(#tv,.tvp) .cup-stage.card{border-radius:44px;padding:44px 32px;background:var(--surf);box-shadow:var(--surf-sh);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}

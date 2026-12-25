@@ -1,8 +1,8 @@
 // Christmas Game Night. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-33';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-33';
-import { paintPortraits } from './portraits.mjs?v=20261225-33';
+import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-38';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-38';
+import { paintPortraits } from './portraits.mjs?v=20261225-38';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -260,6 +260,11 @@ function wardrobe(a){
 // the reindeer band under every header; once the games start it colors in as the night goes on
 const roundProgress = () => {const i=GAMES.findIndex(g=>g.id===cur()), total=GAMES.length; return i<0||step()==='lobby'?'<i class="yoke trim"></i>':`<div class="round-progress" role="progressbar" aria-label="Game night progress" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${i+1}"><span style="width:${(i+1)*100/total}%"></span></div>`;};
 
+// people on the TV as an even grid: face above name, one row or two equal ones
+const cast = (items, one = 5) => { const n = items.length, cols = n > one ? Math.ceil(n / 2) : n;
+  // --w is a name's longest word, so long names get smaller instead of breaking
+  const fit = h => h.replace(/<b>([^<]*)<\/b>/, (_, t) => `<b style="--w:${Math.max(...t.replace(/&[^;]+;/g, '.').split(/\s+/).map(w => w.length))}">${t}</b>`);
+  return n ? `<div class="cast ${n > one ? 'two' : ''} ${cols > 6 && one < 9 ? 'tight' : ''}" style="--n:${cols}">${items.map(fit).join('')}</div>` : ''; };
 const faces = r => `<span class="faces n${r.p.length}">${r.p.map(i => pic(i)).join('')}</span>`;
 const ICON = { check: '<path d="M5 13l5 5L20 7"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', pencil: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>', phone: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>', tv: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6"/>', crown: '<path d="M4 18h16M4 15l-1-8 5 4 4-6 4 6 5-4-1 8z"/>', flag: '<path d="M6 21V4h11l-2 4 2 4H6"/>' };
 Object.assign(ICON,{
@@ -498,7 +503,7 @@ const lookAttrs = l => Object.entries(tvLook(l)).map(([k, v]) => `data-${k}="${v
 const SAMPLES = { lobby: 'Welcome', game: 'Game', scores: 'Scores' };
 function tvSample(view) {
   const g = (nextGame() || LIB.find(x => x.id === 'scoop')).id === 'wheel' ? 'scoop' : (nextGame()?.id || 'scoop');
-  if (view === 'game') return `<div class="intro game"><h1>${G[g].n}</h1><div class="ring"><svg viewBox="0 0 200 200"><circle r="88" cx="100" cy="100"/><circle class="arc" r="88" cx="100" cy="100" pathLength="100" stroke-dasharray="100" stroke-dashoffset="28"/></svg><b>32</b></div><div class="crew">${P.slice(0, 6).map(i => `<span>${pic(i)}<b>${E(name(i))}</b></span>`).join('')}</div></div><div class="frame ${landscape(g) ? 'landscape' : ''}">${demo(g, false)}</div>`;
+  if (view === 'game') return `<div class="intro game"><h1>${G[g].n}</h1><div class="ring"><svg viewBox="0 0 200 200"><circle r="88" cx="100" cy="100"/><circle class="arc" r="88" cx="100" cy="100" pathLength="100" stroke-dasharray="100" stroke-dashoffset="28"/></svg><b>32</b></div>${cast(P.map(i => `<span>${pic(i)}<b>${E(name(i))}</b></span>`))}</div><div class="frame ${landscape(g) ? 'landscape' : ''}">${demo(g, false)}</div>`;
   if (view === 'scores') return `<div class="res"><h1>${G[g].n}</h1><div class="pods">${[[2, 3], [1, 5], [3, 2]].map(([p, n]) => `<div class="pod p${p}">${pic(P[p - 1] ?? p)}<b>${E(P[p - 1] === undefined ? ord(p) + ' place' : name(P[p - 1]))}</b><div><strong>+${n}</strong></div></div>`).join('')}</div></div><div class="panel side"><h2>Scores</h2>${P.length ? lead(8) : '<p>Players show up here.</p>'}</div>`;
   return stageTv('lobby');
 }
@@ -793,8 +798,7 @@ function quizHost() {
 }
 function tvQuiz() {
   const q = quizOn(); if (!q) return `<div class="quiz"><h1>Christmas Quiz</h1><p class="how">Phones ready!</p></div>`;
-  const many = P.length > 8 ? 'many' : '';
-  return `<div class="quiz" data-k="qn${q.num}"><div class="qhead"><p class="lab">Question ${q.num} of ${q.total}</p>${clockQ(q)}</div><h1 class="${q.t.length > 60 ? 'long' : ''}">${E(q.t)}</h1>${reading(q) ? '<p class="how">Get your phone ready…</p>' : tiles(q, { faces: 1 })}<div class="crew ${many}">${P.map(i => `<span data-k="qc${i}" class="${q.open ? (q.picked.includes(i) ? 'ok' : '') : q.picks[i] === q.right ? 'ok' : ''}">${pic(i)}<b>${E(name(i))}</b>${q.open ? '' : `<em>${rightN(q, i)}</em>`}</span>`).join('')}</div></div>`;
+  return `<div class="quiz" data-k="qn${q.num}"><div class="qhead"><p class="lab">Question ${q.num} of ${q.total}</p>${clockQ(q)}</div><h1 class="${q.t.length > 60 ? 'long' : ''}">${E(q.t)}</h1>${reading(q) ? '<p class="how">Get your phone ready…</p>' : tiles(q, { faces: 1 })}${cast(P.map(i => `<span data-k="qc${i}" class="${q.open ? (q.picked.includes(i) ? 'ok' : '') : q.picks[i] === q.right ? 'ok' : ''}">${pic(i)}<b>${E(name(i))}</b>${q.open ? '' : `<em class="tally">${rightN(q, i)}</em>`}</span>`), 16)}</div>`;
 }
 
 // ================= Fortune Wheel. The server deals the letters; these only draw what it sends.
@@ -866,16 +870,16 @@ function stageTv(s) {
   if(s==='results'&&x.k==='race')return stageBox(`<p class="lab">${x.n}</p><h1>${teamName(+ranked(g)[0].k[1])} wins!</h1>${teamBoard(g)}`);
   if (s === 'results') { const R = ranked(g), top = [1, 2, 3].map(p => R.filter(r => r.pl === p && r.pts)), pod = [top[1][0], top[0][0], top[2][0]].map((r, i) => r ? `<div class="pod p${r.pl}" data-k="pd${r.k}">${faces(r)}<b>${E(label(r))}</b><small>${E(words(g, r.v))}</small><div><strong>+${r.pts}</strong></div></div>` : '').join('');
     const shown = new Set([top[1][0], top[0][0], top[2][0]].filter(Boolean).map(r => r.k)), rest = R.filter(r => !shown.has(r.k));
-    return `<div class="res"><h1>${x.n}</h1><div class="pods">${pod || '<p>No winner this time. Everyone gets a point.</p>'}</div>${rest.length ? `<div class="rest ${rest.length > 6 ? 'many' : ''}">${rest.map(r => `<span data-k="r${r.k}">${faces(r)}<b>${E(label(r))}</b><em>+${r.pts}</em></span>`).join('')}</div>` : ''}</div><div class="panel side ${many}"><h2>After ${totals().n} game${totals().n > 1 ? 's' : ''}</h2>${lead()}</div>`; }
+    return `<div class="res"><h1>${x.n}</h1><div class="pods">${pod || '<p>No winner this time. Everyone gets a point.</p>'}</div>${rest.length ? cast(rest.map(r => `<span data-k="r${r.k}">${faces(r)}<b>${E(label(r))}</b><em class="tally">+${r.pts}</em></span>`), 7) : ''}</div><div class="panel side ${many}"><h2>After ${totals().n} game${totals().n > 1 ? 's' : ''}</h2>${lead()}</div>`; }
   if(special(s))return olympicStage(s);
   if (s === 'wheel') return tvWheel();
   if (s === 'quiz') return tvQuiz();
   if (s === 'duel' || s === 'duelReady') return `<div class='intro cup-tv'>${cupView()}</div>${frame(g)}`;
   const crew = teamsOk(g) ? rows(g) : [], late = P.some(i => !net.seats.includes(i)) || P.length < 2;
-  if (s === 'intro') return `<div class="intro${landscape(g)?' party-intro':''}"><p class="lab">${progress()}</p><h1>${x.n}</h1><p class="how">${x.how}</p><p class="win">${winText(g)}</p>${roundDetails(g)}${x.k==='race'?'':g==='wheel'&&teamed(g)?teamBoard(g):x.duo ? `<div class="crew ${many}">${crew.map(r => `<span data-k="${r.k}">${faces(r)}<b>${E(label(r))}</b></span>`).join('') || '<p>Drawing teams…</p>'}</div>` : ''}${scan()}</div>${x.k === WHEEL ? `<div class="wheelcam still">${wheelDisc()}</div>` : x.k==='race'&&teamsOk(g)?`<div class="race-tv-draw">${teamBoard(g)}</div>`:frame(g)}`;
+  if (s === 'intro') return `<div class="intro${landscape(g)?' party-intro':''}"><p class="lab">${progress()}</p><h1>${x.n}</h1><p class="how">${x.how}</p><p class="win">${winText(g)}</p>${roundDetails(g)}${x.k==='race'?'':g==='wheel'&&teamed(g)?teamBoard(g):x.duo ? cast(crew.map(r => `<span data-k="${r.k}">${faces(r)}<b>${E(label(r))}</b></span>`)) || '<p class="how">Drawing teams…</p>' : ''}${scan()}</div>${x.k === WHEEL ? `<div class="wheelcam still">${wheelDisc()}</div>` : x.k==='race'&&teamsOk(g)?`<div class="race-tv-draw">${teamBoard(g)}</div>`:frame(g)}`;
   const ready = s === 'ready', done = s === 'score';
   return `<div class="intro game"><h1>${x.n}</h1>${activeSolo(g)?`<div class="solo-turn">${faces(activeSolo(g))}<div><small>Now playing</small><b>${E(label(activeSolo(g)))}</b></div></div>`:''}${ready ? `<b class="three" id="three" data-own="1" data-k="three">3</b>` : done ? `<p class="up" data-k="up">${timeUp() ? 'Time’s up!' : 'Scores, please'}</p><p class="how">${g==='candles'?'Take turns. Count the candles you blew out with one shout.':g==='march'?'Freeze and measure your distance in inches. Inside counts as 0 inches.':'Enter your score on your phone. The host checks every one.'}</p>` : `<div data-k="ring">${ring()}</div>`}
-  <div class="crew ${crew.length > 8 ? 'many' : ''}">${crew.map(r => { const t = state(g, r.k); return `<span data-k="${r.k}" class="${t}">${faces(r)}<b>${E(label(r))}</b>${t === 'ok' ? ic('check') : t === 'give' ? '<em>gave up</em>' : ''}</span>`; }).join('')}</div></div>${frame(g)}`;
+  ${cast(crew.map(r => { const t = state(g, r.k); return `<span data-k="${r.k}" class="${t}">${faces(r)}<b>${E(label(r))}</b>${t === 'ok' ? ic('check') : t === 'give' ? '<em>gave up</em>' : ''}</span>`; }))}</div>${frame(g)}`;
 }
 function tvWheel() {
   const w = wheelOn(), sp = spinning(w), ld = landing(w), v = w && seen(w), pods = (a, b) => (w ? w.order.map((i, k) => [i, k]).filter(([, k]) => k % 2 === a).map(([i, k]) => `<div data-k="q${i}" class="${w.phase !== 'solved' && k === v.turn ? 'on' : ''} ${w.out.includes(i) ? 'out' : ''} ${w.phase === 'solved' && w.msg?.k === 'solved' && w.msg.i === i ? 'on' : ''}">${sideFaces(w, i)}<span><em>${E(sideName(w, i))}</em><strong>${cash(v.cash[i])}</strong></span></div>`).join('') : '');
