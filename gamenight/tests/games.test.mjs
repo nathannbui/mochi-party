@@ -32,6 +32,27 @@ test('Mitten Unwrap is judged by the host: the opener wins and phones send nothi
   const rank=rankRows('mitten',[0,1,2].map(i=>({k:'p'+i,p:[i],v:{n:i===1?1:0}})));
   assert.deepEqual(rank.map(r=>[r.k,r.pts]),[['p1',5],['p0',1],['p2',1]]);
 });
+test('Virtual dice stay off until the host turns them on; then the server rolls them',async()=>{
+  await host({reset:'all'});
+  for(const i of [0,1])assert.equal((await player(i,{join:{name:'Dice'+i}})).data.i,i);
+  await host({id:'mitten',data:{r:'m2',v:{},who:[0,1]}});
+  await host({id:'live',data:{g:'mitten',step:'dice'}});
+  await host({id:'setup',data:{}});
+  assert.equal((await player(0,{roll:1})).code,409); // real dice
+  await host({id:'setup',data:{vdice:true}});
+  assert.deepEqual((await api()).data.dice,{n:0});
+  assert.equal((await api({roll:1})).code,401); // only the host rolls for someone else
+  let d,n=0;
+  do{const r=await player(0,{roll:1});assert.equal(r.code,200);d=r.data.dice;assert.equal(d.n,++n);
+    assert(d.d.length===2&&d.d.every(x=>x>=1&&x<=6));assert.equal(d.pair,d.d[0]===d.d[1]);}while(!d.pair&&n<200);
+  assert.equal(d.holder,0);
+  assert.equal((await player(1,{roll:1})).code,409); // the pair stays up for a moment
+  await new Promise(r=>setTimeout(r,2600));
+  assert.equal((await player(0,{roll:1})).code,409); // whoever has the present doesn't roll
+  assert.equal((await player(1,{roll:1})).code,200);
+  await host({id:'setup',data:{vdice:false}});
+  assert.equal((await player(1,{roll:1})).code,409);
+});
 test('Translations are host-only and persist with the TV title after a reset',async()=>{
   const pairs=(await host({translations:true})).data.translations;
   assert.equal(pairs.length,5);

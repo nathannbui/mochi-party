@@ -48,7 +48,9 @@ Your newest questions are asked first. Phones never receive the right answer unt
 
 ## Mitten Unwrap
 
-One present, oven mitts and two real dice. While one person unwraps, the next one rolls until they get a pair, then takes over. Tap **The present is open** and pick who opened it: they win.
+One present, oven mitts and two dice. While one person unwraps, the next one rolls until they get a pair, then takes over. Tap **The present is open** and pick who opened it: they win.
+
+**Virtual dice** is off, so you use real ones. To switch it on, use the game’s rules screen or tap the game under **Games**, then tap **Start rolling**. Players roll on their phones, the TV shows the dice, and the host can roll for anyone without a phone. Switch it off to go back to real dice.
 
 ## More than one game night
 

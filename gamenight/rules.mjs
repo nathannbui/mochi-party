@@ -6,6 +6,7 @@ export const MATCH_CHOICES = [0, 1, 2, 3, 5]; // a unique five-item permutation 
 export const RACES = new Set(['icefish','relay']);
 export const DUELS = new Set(['crush','plow']);
 export const MAX_PHRASES = 50; // Vietnamese phrases in one game
+export const DICE_GAMES = new Set(['mitten']); // the host can swap real dice for on-screen ones
 export const HOST_SCORED = new Set([...RACES,...DUELS,'vietnamese','onbeat','quiz','mitten']);
 export const DUO = new Set([...RACES,'toss', 'candy', 'pants', 'hum']);
 export const COUNT_GAMES = new Set(['shiver','snowman','snowblower', 'candles', 'scoop', 'spoon', 'straw', 'fish', 'bells', 'wrap', 'mitten', 'toss', 'pants', 'hum']);
