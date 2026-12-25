@@ -29,7 +29,7 @@ Do steps 3 and 4 above, then run `npx vercel --prod` again.
 4. Tap **Start game night**. From there the yellow button at the bottom is always the next step. **TV screen** in the menu shows whether the TV is connected and how to connect it.
 
 Only the host approves scores. Until then, players can fix what they sent. **Ask again** sends a score back to them. If someone never sends one, **Finish without** counts it as 0, with an undo.
-The host tabs stay visible throughout the night. Use **Tonight** to see what is ready, edit the game night or share the join code. During play this tab becomes **Live**. **Games** controls order and timers, **Players** manages the roster, and **Scores** shows standings. **Settings** includes game editors, display options and reset controls.
+The host tabs stay visible throughout the night. Use **Tonight** to see what is ready, edit the game night or share the join code. During play this tab becomes **Live**. **Games** sets the order (drag a game by its ≡ handle; on a wide screen the library sits beside the list) and timers, **Players** manages the roster, and **Scores** shows standings. **Settings** includes game editors, display options and reset controls.
 
 ## Christmas Olympics
 

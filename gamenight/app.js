@@ -1,8 +1,8 @@
 // Mochi Party. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig } from './rules.mjs?v=20261225-60';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-60';
-import { paintPortraits } from './portraits.mjs?v=20261225-60';
+import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig } from './rules.mjs?v=20261225-61';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-61';
+import { paintPortraits } from './portraits.mjs?v=20261225-61';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -63,7 +63,7 @@ const G = Object.fromEntries(LIB.map(g => [g.id, g])), PTS = [5, 3, 2], MAXP = 1
 
 // ---------- state: S is the shared night; everything below it is only about this screen
 let S = {}, open = false, GAMES = [], P = [];
-let closetTab = 'hair', avatarTab = 'human', personalizing = false, humanDraft = null, presetDraft = {}, role = '', me = -1, sheet = null, form = {}, formOf = '', editing = '', quit = false, sending = false, pick = null, nm = null, cat = 'all', mode = '', guess = '', forThem = false, phr = null, qs = null, qpick = null, evn = null, ef = {};
+let closetTab = 'hair', avatarTab = 'human', personalizing = false, humanDraft = null, presetDraft = {}, role = '', me = -1, sheet = null, form = {}, formOf = '', editing = '', quit = false, sending = false, pick = null, nm = null, cat = 'all', mode = '', guess = '', forThem = false, phr = null, qs = null, qpick = null, evn = null, ef = {}, drag = null;
 // each game night remembers who you are on this phone
 const meKey = () => (evn === 'main' ? 'gn3-me' : 'gn3-me:' + evn);
 // another game night was opened: forget everything about the last one, so nothing carries over
@@ -745,29 +745,31 @@ function gameDetails(g) {
 }
 const activeGame = () => S.live?.step && cur() && !points(cur()) ? cur() : null;
 const canMove = g => !points(g.id) && (activeGame() !== g.id || S.live?.step==='intro');
+const wideGames = matchMedia('(min-width:1000px)');
+wideGames.addEventListener('change', () => draw());
 function lineupUI() {
   const pending = GAMES.filter(g=>!points(g.id));
   const movable = GAMES.filter(canMove), next = pending.find(g => g.id !== activeGame());
-  const arrow = (g,d,disabled) => `<button data-a="shiftGame" data-g="${g.id}" data-d="${d}" aria-label="Move ${g.n} ${d<0?'up':'down'}" ${disabled?'disabled':''}>${ic(d<0?'up':'down')}</button>`;
-  return `<p class="fine">Use the arrows to reorder. Tap a game for rules and options.</p>
+  return `<p class="tip">${movable.length > 1 ? `Drag ${ic('menu')} to change the order. Tap a game to play it next or remove it.` : 'Tap a game for rules and options.'}</p>
     <ol class="order lineup">${GAMES.map((g,i)=>{
       const done = !!points(g.id), current = activeGame() === g.id;
       const at = movable.indexOf(g), expanded = sheet.detail === g.id;
       const status = done ? 'Played' : current ? 'Now' : next===g ? 'Next' : '';
-      return `<li data-k="o${g.id}" class="${done?'played':''}">
+      const step = (d, label) => btn('shiftGame', ic(d<0?'up':'down'), 'soft sm nudge', `data-g="${g.id}" data-d="${d}" aria-label="${label} ${g.n}" ${movable[at+d]?'':'disabled'}`);
+      return `<li data-k="o${g.id}" data-g="${g.id}" class="${done?'played':next===g?'next':''}${sheet.added===g.id?' added':''}">
         <div class="lineup-row">
           <i>${i+1}</i>
           <button class="game-name" data-a="detail" data-g="${g.id}" aria-expanded="${expanded}">
-            <b>${g.n}</b><small>${status?`<strong>${status}</strong> `:''}${gameSummary(g)}</small>
+            ${art(g.id,'',false)}<span><b>${g.n}</b><small>${status?`<strong>${status}</strong> `:''}${gameSummary(g)}</small></span>
           </button>
-          ${at>=0 && movable.length>1 ? arrow(g,-1,at===0)+arrow(g,1,at===movable.length-1) : ''}
+          ${at>=0 && movable.length>1 ? `<button class="grip" data-grip="${g.id}" aria-label="Move ${g.n}. Drag, or press the up and down arrow keys.">${ic('menu')}</button>` : `<span class="grip fixed">${done?ic('check'):''}</span>`}
         </div>
         ${expanded ? `<div class="lineup-more">
-          ${!done && !current ? `<div class="lineup-actions">${at>0 ? btn('gnext','Play next','soft sm',`data-g="${g.id}"`):''}${pending.length>1 ? btn('goff','Remove','soft sm',`data-g="${g.id}" aria-label="Take out ${g.n}"`):''}</div>`:''}
+          ${!done && !current ? `<div class="lineup-actions">${next!==g ? btn('gnext','Play next','soft sm',`data-g="${g.id}"`):''}${at>=0 && movable.length>1 ? step(-1,'Move up')+step(1,'Move down') : ''}${pending.length>1 ? btn('goff','Remove','soft sm',`data-g="${g.id}" aria-label="Take out ${g.n}"`):''}</div>`:''}
           ${gameDetails(g)}</div>` : ''}
       </li>`;
     }).join('')}</ol>
-    ${btn('gameTab','Browse game library','soft','data-view="library"')}`;
+    ${wideGames.matches ? '' : btn('gameTab','Add games','soft','data-view="library"')}`;
 }
 function libraryUI() {
   const missing = NEW_GAMES.filter(g => !GAMES.includes(g));
@@ -779,9 +781,9 @@ function libraryUI() {
     ${!query&&['all','olympics'].includes(cat)?`<div class="party-batch olympic-batch"><span><b>Christmas Olympics</b><small>${8-remaining.length} of 8 in lineup</small></span>${remaining.length?btn('addNew',remaining.length===8?'Add all 8':'Add '+remaining.length+' more','gold sm','data-pack="olympics"'):ic('check')}</div>`:''}
     ${!query && cat==='all' && missing.length ? `<div class="party-batch"><span><b>New party games</b><small>${missing.length} to add</small></span>${btn('addNew', missing.length===1?'Add last one':'Add all '+missing.length,'gold sm')}</div>`:''}
     <div class="catalog">${matches.map(g=>{
-      const added = GAMES.includes(g), expanded = sheet.detail === g.id;
+      const added = GAMES.includes(g), expanded = sheet.detail === 'lib:'+g.id;
       return `<article data-k="a${g.id}"><div class="catalog-row">
-        <button data-a="detail" data-g="${g.id}" aria-expanded="${expanded}" class="catalog-game">
+        <button data-a="detail" data-g="lib:${g.id}" aria-expanded="${expanded}" class="catalog-game">
           ${art(g.id,'',false)}<span><b>${g.n}</b><small>${gameSummary(g)}</small></span>
         </button>
         ${added ? `<span class="in-lineup">${ic('check')} Added</span>` : btn('gon','Add','soft sm',`data-g="${g.id}" aria-label="Add ${g.n}"`)}
@@ -789,6 +791,12 @@ function libraryUI() {
     }).join('') || `<p class="fine">No games match. ${link('clearSearch','Clear filters')}</p>`}</div>`;
 }
 function gamesUI() {
+  // room for both: tonight's order on the left, the library on the right
+  if (wideGames.matches) return `<h1>Games and order</h1>
+    <div class="game-cols" data-k="cols">
+      <section class="game-pane lineup-pane" data-k="lineup" aria-label="Tonight’s order"><h2>Tonight’s order <small>${GAMES.length}</small></h2>${lineupUI()}</section>
+      <section class="game-pane library-pane" data-k="library" aria-label="Add games"><h2>Add games <small>${LIB.length}</small></h2>${libraryUI()}</section>
+    </div>`;
   const library = sheet.view === 'library';
   return `<h1>Games and order</h1>
     <div class="game-tabs" role="group" aria-label="Game list">
@@ -988,7 +996,7 @@ function keepAwake() {
   navigator.wakeLock.request('screen').then(l => { wake = l; l.addEventListener('release', () => { if (wake === l) wake = null; }); }, () => (wakeFailed = Date.now())).finally(() => (waking = false));
 }
 function draw() {
-  if (!open) return;
+  if (!open || drag) return;
   greet();
   const h = role === 'tv' ? tvUI() : role === 'host' ? hostUI() : role === 'join' ? playerUI() : chooseUI();
   tpl.innerHTML = h + sheetUI() + (net.error ? `<p class="offline" role="status">${E(net.error)}</p>` : '');
@@ -1247,7 +1255,7 @@ const ACT = {
     if (S.live?.step === 'final') live({step:null,g:null});
     draw(); toast('Added to tonight’s games', () => { put('setup', old); if (oldLive.step === 'final') put('live',oldLive); if(oldTie.order?.length) put('tiebreak',oldTie); });
   },
-  cat(d) { cat = d.c; sheet.detail = null; draw(); }, gon(d) { setOn([...new Set([...GAMES.map(g=>g.id),d.g])]); if(S.tiebreak?.order?.length)put('tiebreak',{order:[]}); if (S.live?.step === 'final') live({ step: null, g: null }); draw(); toast(`${G[d.g].n} added`); },
+  cat(d) { cat = d.c; sheet.detail = null; draw(); }, gon(d) { sheet.added = d.g; setOn([...new Set([...GAMES.map(g=>g.id),d.g])]); if(S.tiebreak?.order?.length)put('tiebreak',{order:[]}); if (S.live?.step === 'final') live({ step: null, g: null }); draw(); document.querySelector(`.lineup li[data-g="${d.g}"]`)?.scrollIntoView({ block: 'nearest' }); toast(`${G[d.g].n} added`); },
   goff(d) { if (d.g === activeGame() || points(d.g) || GAMES.filter(g=>!points(g.id)).length <= 1) return; const b = clone(S.setup); setOn(GAMES.map(g => g.id).filter(x => x !== d.g)); draw(); toast(`${G[d.g].n} taken out`, () => put('setup', b)); },
   gnext(d) { const o = GAMES.map(g => g.id).filter(x => x !== d.g), busy = cur() && !points(cur()) && S.live?.step && S.live.step !== 'intro' ? cur() : null, at = busy ? o.indexOf(busy) + 1 : o.findIndex(id => !points(id)); o.splice(at < 0 ? o.length : at, 0, d.g); setOn(o); if (S.live?.step === 'intro') startGame(d.g); draw(); toast(`${G[d.g].n} is next`); },
   // game nights
@@ -1329,7 +1337,68 @@ document.addEventListener('pointerdown', e => { if (e.target.closest('.half.go')
 // the button moves once the keyboard closes, so keep the keyboard open until the tap has counted
 document.addEventListener('mousedown', e => { if (e.target.closest('#joinform > .btn')) e.preventDefault(); });
 document.addEventListener('pointerup', () => { if (down) { down = null; const w = wheelOn(); if (w && w.phase === 'spin' && !spinning(w) && w.order[w.turn] === side(w, me)) wact({ spin: 1 }); } });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet) ACT.close(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (drag) dropGame(true); else if (sheet) ACT.close(); } });
+
+// ---------- dragging tonight's order by the handle: the row follows the finger and the others make room
+// pointer height inside the list, in the list's own pixels (phones and the host are zoomed)
+const zoomed = () => parseFloat(getComputedStyle(document.body).zoom) || 1;
+const localY = (el, y) => { const r = el.getBoundingClientRect(); return y / zoomed() - r.top / (r.height / el.offsetHeight || 1); };
+const renumber = list => [...list.children].forEach((li, i) => (li.querySelector('.lineup-row > i').textContent = i + 1));
+function place() {
+  const { li, list, grab, y } = drag, top = localY(list, y) - grab, mid = top + li.offsetHeight / 2;
+  const others = [...list.children].filter(x => x !== li && x.querySelector('[data-grip]'));
+  const to = others.filter(x => mid > x.offsetTop + x.offsetHeight / 2).length;
+  const now = [...list.children].filter(x => x.querySelector('[data-grip]')).indexOf(li);
+  if (to !== now) {
+    const was = others.map(x => x.offsetTop);
+    list.insertBefore(li, to < others.length ? others[to] : others.at(-1).nextSibling);
+    others.forEach((x, i) => { const d = was[i] - x.offsetTop; if (d) x.animate?.([{ transform: `translateY(${d}px)` }, { transform: 'none' }], 160); });
+    renumber(list);
+  }
+  li.style.transform = `translateY(${localY(list, y) - grab - li.offsetTop}px)`;
+}
+function edgeScroll() {   // holding a game near the top or bottom scrolls the list
+  if (!drag) return;
+  const pane = drag.list.closest('.lineup-pane'), inner = pane && pane.scrollHeight > pane.clientHeight + 2;
+  let top = 0, bottom = innerHeight;
+  if (inner) { const r = pane.getBoundingClientRect(), k = zoomed() / (r.height / pane.offsetHeight || 1); top = Math.max(0, r.top * k); bottom = Math.min(innerHeight, r.bottom * k); }
+  const y = drag.y, over = y < top + 80 ? y - top - 80 : y > bottom - 100 ? y - bottom + 100 : 0;
+  const more = inner && (over > 0 ? pane.scrollTop + pane.clientHeight < pane.scrollHeight - 1 : pane.scrollTop > 0);   // then the page
+  if (over && drag.moved) { (more ? pane : window).scrollBy({ top: Math.sign(over) * Math.min(14, 2 + Math.abs(over) / 6), behavior: 'instant' }); place(); }
+  drag.raf = requestAnimationFrame(edgeScroll);
+}
+document.addEventListener('pointerdown', e => {
+  const grip = e.target.closest('[data-grip]'); if (!grip || drag || e.button) return;
+  e.preventDefault();
+  const li = grip.closest('li'), list = li.parentNode, grab = localY(list, e.clientY) - li.offsetTop;
+  list.classList.add('sorting'); li.classList.add('lifted');
+  drag = { id: e.pointerId, li, list, grab, y: e.clientY, y0: e.clientY, moved: false, start: [...list.children].map(x => x.dataset.g).join() };
+  grip.setPointerCapture?.(e.pointerId);
+  drag.raf = requestAnimationFrame(edgeScroll);
+});
+document.addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; drag.y = e.clientY; drag.moved ||= Math.abs(e.clientY - drag.y0) > 4; if (drag.moved) place(); });
+for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, e => { if (drag && e.pointerId === drag.id) dropGame(t === 'pointercancel'); });
+function dropGame(cancel) {
+  const { li, list, start, raf, moved } = drag; drag = null; cancelAnimationFrame(raf);
+  list.classList.remove('sorting'); li.classList.remove('lifted'); li.style.transform = '';
+  const order = [...list.children].map(x => x.dataset.g);
+  if (moved) sheet.detail = null;
+  if (!cancel && order.join() !== start) reorder(order); else draw();
+}
+function reorder(order) {   // games already played or being played keep their places
+  const movable = new Set(GAMES.filter(canMove).map(g => g.id)), seq = order.filter(id => movable.has(id));
+  if (seq.length !== movable.size) return draw();
+  let i = 0;
+  const before = clone(S.setup), first = nextGame()?.id, onIntro = S.live?.step === 'intro' && cur() === first;
+  setOn(GAMES.map(g => (movable.has(g.id) ? seq[i++] : g.id)));
+  const now = nextGame()?.id, changed = now && now !== first;
+  if (onIntro && changed) startGame(now); else draw();
+  toast(changed ? `${G[now].n} is up next` : 'Order changed', () => { put('setup', before); if (onIntro && changed) startGame(first); });
+}
+document.addEventListener('keydown', e => {
+  const g = e.target.closest?.('[data-grip]')?.dataset.grip, d = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (!g || !d) return;
+  e.preventDefault(); ACT.shiftGame({ g, d }); document.querySelector(`[data-grip="${g}"]`)?.focus();
+});
 let idle = 0; const rest = () => { document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('idle'), 3000); }; for (const t of ['pointermove', 'pointerdown', 'keydown']) document.addEventListener(t, rest); rest();
 const heard = () => { if (gestured) return; gestured = true; if (role && loud()) { try { ac ??= new AudioContext(); ac.resume(); } catch {} } if (role === 'tv') draw(); };
 document.addEventListener('keydown', heard); document.addEventListener('click', heard);
