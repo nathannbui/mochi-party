@@ -1,8 +1,8 @@
 // Christmas Game Night. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-46';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-46';
-import { paintPortraits } from './portraits.mjs?v=20261225-46';
+import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-49';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-49';
+import { paintPortraits } from './portraits.mjs?v=20261225-49';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -335,7 +335,7 @@ function joinUI(edit) {
   return `<div class="card join">${edit ? '' : `<p class="lab">${E(tonight().n)}${tonight().d ? `<br>${day(tonight().d)}` : ''}</p>`}<h1>${edit?'Change your look':'Join the party'}</h1><form id="joinform"><label for="nm">Your name</label><input id="nm" data-nm="1" maxlength="18" autocomplete="given-name" enterkeyhint="done" placeholder="Type your name" value="${E(nm ?? (edit ? name(me) : ''))}" aria-describedby="nmerr" aria-invalid="${noName}"><p class="err" id="nmerr" role="alert">${noName ? 'Type your name first.' : ''}</p>
   <div class="looks">
   <div class="avatar-tabs" role="group" aria-label="Character type">${Object.entries(collections).map(([key,{title:label}])=>`<button type="button" data-a="avatarTab" data-tab="${key}" aria-pressed="${avatarTab===key}">${label}</button>`).join('')}</div>
-  <div class="avatar-preview${personalizing&&human?' expanded':!human?' fixed-preview':''}">${a!==null?avatarPic(a):''}<div aria-live="polite"><b>${human?'Your character':a===null?'All taken':E(portraitName(base))}</b>${human?`<button type="button" class="customize" data-a="colors" aria-expanded="${personalizing}">${personalizing?ic('check')+' Done':ic('pencil')+' Customize'}</button>`:`<small>${a===null?'Try another collection':collections[avatarTab].title}</small>`}</div></div>
+  <div class="avatar-preview${personalizing||!human?' stay':''}">${a!==null?`<div class="art">${avatarPic(a)}</div>`:''}<div class="about"><div class="words" aria-live="polite">${human||a===null?'':'<small>You’re playing as</small>'}<b>${human?'Your character':a===null?'All taken':E(portraitName(base).split(' · ')[0])}</b>${!human&&a!==null&&portraitName(base).includes(' · ')?`<small>${E(portraitName(base).split(' · ')[1])}</small>`:''}${human?`<button type="button" class="customize" data-a="colors" aria-expanded="${personalizing}">${personalizing?ic('check')+' Done':ic('pencil')+' Customize'}</button>`:a===null?'<small>Try another collection</small>':''}</div><i class="yoke trim"></i></div></div>
   ${human&&personalizing?wardrobe(a):`<div class="picks" role="group" aria-label="Characters" data-k="choices-${avatarTab}">${avatarChoices().map(x => `<button type="button" data-a="face" data-f="${x}" aria-pressed="${a!==null&&x===base}" aria-label="${E(portraitName(x))}" ${!human&&used.includes(String(x))?'disabled':''}>${avatarPic(x===base&&a!==null?a:x)}</button>`).join('')}</div>`}
   ${taken?'<p class="err" role="status">That look is taken. Try another one.</p>':''}</div>
   <button class="btn gold" ${sending || taken || a===null ? 'disabled' : ''}>${edit ? 'Save character' : 'I’m in'}</button></form>${edit ? '' : link('role', 'Go back', 'data-r=""')}</div>`;
