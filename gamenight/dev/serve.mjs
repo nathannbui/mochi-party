@@ -4,7 +4,7 @@ import {extname,resolve} from 'node:path';
 import {useMemory} from './memory.mjs';
 useMemory();
 const {default:handler}=await import('../api/state.mjs');
-const types={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.mp4':'video/mp4','.svg':'image/svg+xml','.woff2':'font/woff2'};
+const types={'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.mp4':'video/mp4','.bin':'application/octet-stream','.svg':'image/svg+xml','.woff2':'font/woff2'};
 createServer(async(req,res)=>{
   const pathname=new URL(req.url,'http://localhost').pathname;
   if(pathname==='/api/state'){

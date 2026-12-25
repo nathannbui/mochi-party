@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {originalLook} from '../avatars.mjs';
 import {useMemory} from '../dev/memory.mjs';
 import {GAMES,rankRows,cupBracket,beatIndex,drawTwoTeams,validateScore,VIDEO_SECONDS,VIDEO_ROUNDS,videoRound,videoScore} from '../rules.mjs';
+import {lock,unlock,tidyCode} from '../lock.mjs';
 useMemory();
 const {default:handler,BANK}=await import('../api/state.mjs');
 async function api(body,pin=''){
@@ -184,4 +185,12 @@ test('the video game follows the rounds: a miss lands on the round playing, and 
   assert.equal(videoScore([2],VIDEO_ROUNDS[2]+1),2);   // out on round 3: two said
   assert.equal(videoScore([],VIDEO_ROUNDS[5]+1),5);    // round 6 is still going
   assert.deepEqual(rankRows('onbeat',[9,15,0].map(n=>({v:{n,of:15}}))).map(r=>[r.v.n,r.pts]),[[15,5],[9,3],[0,1]]);
+});
+test('the locked video opens with the family code and nothing else',async()=>{
+  const video=new TextEncoder().encode('ftypisom pretend video'),file=await lock(video,'abcd-efgh-jkmn');
+  assert.equal(Buffer.from(file).includes('pretend video'),false);
+  assert.equal(tidyCode('  ABCD efgh-JKMN '),'abcdefghjkmn');
+  assert.deepEqual(new Uint8Array(await unlock(file,'ABCD EFGH JKMN')),video);
+  await assert.rejects(unlock(file,'abcd-efgh-jkmp'));
+  await assert.rejects(unlock(video,'abcd-efgh-jkmn'),/not a locked video/);
 });

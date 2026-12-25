@@ -39,11 +39,21 @@ Open **Games → Library → Olympics** to choose games individually or add the 
 
 On the game’s rules screen, choose **Your video** (the default) or **Word cards**. For the video:
 
-1. On the TV screen, tap **Add video** and pick the video file. It stays in that browser and is never uploaded, so family photos stay off the website and out of this repository. Add it again on a different TV device.
+1. On the TV screen, tap **Add video** and type the family code. That downloads the locked video, opens it and keeps it in that browser, so each TV device asks once. **Use a video file instead** plays a file from the device, which is never uploaded.
 2. Players take turns. The host taps **Play the video**, then **Missed this round** each time the player slips. The app knows which round is playing from the video’s clock.
 3. A turn ends on the last miss (1, 3 or no limit) or at the end of the video. The score is the number of rounds said on the beat, out of 15.
 
-The round timings are set for the 1 minute 33 second “Say the Word on Beat” template (`VIDEO_ROUNDS` in `rules.mjs`). A video of another length is refused.
+The round timings are set for the 1 minute 33 second “Say the Word on Beat” template (`VIDEO_ROUNDS` in `rules.mjs`). A picked file of another length is refused.
+
+### The locked video
+
+`v/beat.bin` is the family video encrypted with AES-256-GCM, with the key stretched from the family code (`lock.mjs`). This repository and the site are public, so anyone can download that file, but it is unreadable without the code. Keep the code within the family and never commit it or the video itself. To put a changed video up with the same code:
+
+```sh
+CODE=xxxx-xxxx-xxxx node dev/lock.mjs path/to/video.mp4
+```
+
+Removing the file later does not remove it from the repository’s history.
 
 ## Fortune Wheel
 
