@@ -1,4 +1,4 @@
-# Christmas Game Night
+# Mochi Party
 
 ## Put it online (no terminal)
 

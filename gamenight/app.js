@@ -1,8 +1,8 @@
-// Christmas Game Night. One page with three views: a player's phone, the host's phone and the TV.
+// Mochi Party. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-49';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-49';
-import { paintPortraits } from './portraits.mjs?v=20261225-49';
+import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-50';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-50';
+import { paintPortraits } from './portraits.mjs?v=20261225-50';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -1255,7 +1255,7 @@ net.onchange = () => { if (open) draw(); else if (net.error) $('app').innerHTML 
 net.onlogout = () => draw(); net.onplays = () => { if (open) { if (net.me!==null && net.me!==undefined && net.me!==me) keepMe(net.me); takePlays(); draw(); } };
 db = await window.claude.use('db');
 db.collection('night').onSnapshot(q => {
-  if (net.e !== evn) switchNight(); document.title = tonight().n;
+  if (net.e !== evn) switchNight();
   const n = {}; q.docs.forEach(d => { if (!dirty.has(d.id) && !busy.has(d.id)) n[d.id] = d.data(); }); for (const id of [...dirty, ...busy]) if (S[id]) n[id] = S[id];
   S = n; sync(); if(net.me!==null&&net.me!==undefined&&net.me!==me)keepMe(net.me); const f = res(cur()).r + ':' + cur() + ':' + (res(cur()).back?.[rowsSafe()]||0); if (f !== formOf) { formOf = f; if (!sheet) form = {}; quit = false; }
   if (!open) { open = true; const h = location.hash.slice(1); role = ['join', 'host', 'tv'].includes(h) ? h : net.host ? 'host' : joined() ? 'join' : ''; }
