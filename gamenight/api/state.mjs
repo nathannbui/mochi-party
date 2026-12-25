@@ -28,7 +28,7 @@ const ROOT = 'gamenight3', EVENTS = ROOT + ':events'; // EVENTS holds the list o
 // each game night has its own hash; the first one keeps the original key, so nothing saved before is lost
 const FIRST = 'main', keyOf = id => (id === FIRST ? ROOT : `${ROOT}:e:${id}`);
 const night = new AsyncLocalStorage(), key = () => night.getStore(); // the game night this request is about
-import {MAX_PLAYERS, MAX_PHRASES, DUO, GAMES, HOST_SCORED, validateScore, canSubmit, normalizePhrase as plain} from '../rules.mjs';
+import {MAX_PLAYERS, MAX_PHRASES, DUO, GAMES, HOST_SCORED, validateScore, canSubmit, normalizePhrase as plain, sig} from '../rules.mjs';
 import {AVATAR_COUNT, collectionOf, normalizeLook, portraitBase, portraitKey} from '../avatars.mjs';
 const IDS = new Set(['players','tiebreak','live','setup','marquee',...GAMES]);
 const SLOTS = 60;
@@ -194,7 +194,7 @@ const join = (token, { name, av }) => guests(async (p, all) => {
   name = tidyName(name); if (!name) return { error: 'Type your name first.' };
   const mine = here(p).find(i => all['s:' + i] === sha(token));
   const same = here(p).find(i => i !== mine && p.names[i].toLowerCase() === name.toLowerCase());
-  if (same !== undefined && (mine !== undefined || all['s:' + same])) return { error: `Someone is already called ${name}. Add a letter or two.` };
+  if (same !== undefined && (mine !== undefined || all['s:' + same])) return { error: `Someone is already called ${name}. If that’s you, ask the host to tap your name, then “They’re on a new phone”. If not, add a letter or two.` };
   let i = mine ?? same;
   if (i === undefined) { i = addGuest(p, name, av); if (i < 0) return { error: 'The party is full (16 players).' }; }
   p.names[i] = name; p.av[i] = face(p, av ?? p.av[i], i);
@@ -323,9 +323,12 @@ export default async function handler(req, res) {
         else if (k.startsWith('s:')) seats.push(+k.slice(2));
         else if (k.startsWith('p:' + live)) plays[k.slice(2)] = parse(v);
       }
+      // the TV says it is there as it reads, so the host can see it is connected
+      let tv = Date.now() - (+all.tvseen || 0) < 45000;
+      if (req.headers['x-screen'] === 'tv') { tv = true; if (Date.now() - (+all.tvseen || 0) > 20000) await redis('HSET', keyOf(e), 'tvseen', Date.now()).catch(() => {}); }
       const reader=req.headers['x-player-token'];
       const me=typeof reader==='string' && reader.length>=16 ? seats.find(i=>all['s:'+i]===sha(reader)) : undefined;
-      const data = { site: SITE, e, events, docs, plays, seats, me:me??-1, wheel: live === 'wheel:' ? shown(parse(all.wheel)) : null, quiz: live === 'quiz:' ? quizNow(all, Date.now()) : null }, h = sha(JSON.stringify(data)).slice(0, 12);
+      const data = { site: SITE, e, events, docs, plays, seats, me:me??-1, tv, wheel: live === 'wheel:' ? shown(parse(all.wheel)) : null, quiz: live === 'quiz:' ? quizNow(all, Date.now()) : null }, h = sha(JSON.stringify(data)).slice(0, 12);
       const had = new URL(req.url, 'http://x').searchParams.get('h');
       return res.status(200).json(had === h ? { now: Date.now(), h, same: 1 } : { now: Date.now(), h, ...data });
     }
@@ -362,7 +365,9 @@ async function write(req, body, nights, { no, ok, reply }) {
       if((g==='snowman'||g==='wrap') && live.solo && live.solo!==row)return no(409,'It is not your turn yet.');
       if(!canSubmit(g,live,Date.now(),v))return no(409,'Wait until the host opens score entry.');
       const f='p:'+g+':'+r+':'+row, [old]=await get(f), back=game.back?.[row]||0;
-      if((old && old.back===back)||game.v?.[row])return no(409,'Ask the host to send the score back.');
+      // whoever sent a score can correct it, until the host approves it or types over it
+      const seen=game.v?.[row], mine=old&&old.by===i&&old.back===back, open=!seen||(game.got?.[row]===sig(seen)+back&&game.ok?.[row]!==sig(seen));
+      if(((old&&old.back===back)||seen)&&!(mine&&open))return no(409,'Ask the host to send the score back.');
       await redis('HSET',key(),f,JSON.stringify({v,by:i,back}));
       return ok();
     });

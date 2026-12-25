@@ -464,3 +464,60 @@ main.screen:first-child{padding-top:calc(22px + env(safe-area-inset-top))}
   .host .card:has(>.line~.line~.line~.line){grid-template-columns:1fr 1fr;column-gap:40px}.host .card:has(>.line~.line~.line~.line)>:not(.line){grid-column:1/-1}
   .host .lead:has(li:nth-child(9)),.host .card .ranks:has(>:nth-child(9)){display:block;columns:2;column-gap:32px}.host .lead li{break-inside:avoid}
 }
+/* ---------- the next step: what is ready, and the one button that moves the night on */
+.next-bar{display:grid;gap:10px;width:100%;max-width:528px}.checks{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.check-chip{display:flex;align-items:center;gap:7px;min-height:40px;padding:0 13px 0 10px;border-radius:20px;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff2e;font-size:14px;font-weight:700;line-height:1.2;white-space:nowrap}
+.check-chip .ic{width:18px;height:18px;flex:none;color:var(--go)}.check-chip.todo{background:#ffc63d1f;box-shadow:inset 0 0 0 1.5px #ffc63d99;color:#ffe6ac}.check-chip.todo .ic{color:var(--star)}
+.launch{cursor:pointer}.launch span{display:grid;text-align:left;line-height:1.2}.launch small{display:none;font-size:13px;font-weight:500;color:var(--soft)}
+.launch::after{content:'';flex:none;width:9px;height:9px;border-radius:50%;background:var(--star);box-shadow:0 0 0 3px #ffc63d33}.launch.on::after{background:var(--go);box-shadow:0 0 0 3px #86e6bd33}
+/* an empty table: the seats are waiting */
+.seats{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;width:100%;max-width:520px;margin-top:4px}.seats i{aspect-ratio:1;border-radius:50%;border:2px dashed #ffffff66;background:#ffffff0f}
+.empty-note{font-size:15.5px;color:var(--ink2);margin-top:14px}.empty-do{display:flex;flex-wrap:wrap;gap:10px;margin-top:auto;padding-top:16px}.empty-do .btn{width:auto;flex:1 1 200px;min-height:50px;font-size:16px}
+/* the next game is the big one */
+.upnext{display:grid;grid-template-columns:minmax(0,36%) minmax(0,1fr) 16px;align-items:center;gap:14px;width:100%;margin-bottom:6px;padding:10px;border-radius:18px;background:#ffffff17;box-shadow:inset 0 0 0 1px #ffffff2e;text-align:left;line-height:1.3}
+.upnext .art{width:100%;aspect-ratio:1.6;border-radius:12px}.upnext b{display:block;font:400 20px/1.2 var(--d);letter-spacing:-.02em}.upnext small{display:block;margin-top:5px;font-size:14px;color:var(--ink2)}.upnext>.ic{width:16px;color:var(--ink2)}
+small.usual,.upnext small.usual{color:var(--star);font-weight:700}.usual button{margin-left:6px;padding:4px 2px;font-weight:700;color:var(--go);text-decoration:underline;text-underline-offset:3px}
+.timer-line .stepper{flex:none}
+/* where this game is up to */
+.phases{display:flex;justify-content:center;gap:6px;width:100%;margin:0;padding:0;list-style:none}
+.phases li{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px;max-width:170px;padding:0 6px;border-radius:10px;background:#041c1780;box-shadow:inset 0 0 0 1px #ffffff1f;font-size:13.5px;font-weight:700;color:var(--soft);white-space:nowrap}
+.phases li.done{color:var(--go)}.phases .ic{width:15px;height:15px;flex:none}.phases li[aria-current]{background:var(--wool);color:var(--ink);box-shadow:0 6px 14px -8px #000c}
+/* checking scores */
+.review{display:grid;gap:16px;width:100%}.host .review:not(.solo) .card:has(>.line~.line~.line~.line){grid-template-columns:1fr}
+.res-head{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}.res-head h1{margin:0}.res-head .btn{flex:none;width:auto}.review-main,.review-side{display:grid;gap:16px;align-content:start}.review-side:empty{display:none}
+/* links that are ways out, side by side */
+.quiet-links{display:flex;flex-wrap:wrap;justify-content:center;gap:0 12px}.quiet-links .link{margin:0}
+.card .tip,.tip{text-align:center}
+.added{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--go)}.added .ic{width:19px;height:19px;flex:none}
+.tv-state{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:#ffc63d1f;box-shadow:inset 0 0 0 1.5px #ffc63d80;font-weight:700}.tv-state i{flex:none;width:10px;height:10px;border-radius:50%;background:var(--star)}
+.tv-state.on{background:#86e6bd1a;box-shadow:inset 0 0 0 1.5px #86e6bd80}.tv-state.on i{background:var(--go)}
+a.link{text-align:center;color:var(--ink2)}
+/* "I'm done!" holds for a moment, in case it was a slip */
+.hold-bar{width:100%;height:10px;border-radius:6px;background:var(--deep);overflow:hidden}.hold-bar span{display:block;height:100%;background:var(--star);transform-origin:left;animation:hold 3.5s linear both}@keyframes hold{from{transform:scaleX(0)}}
+.who>.ic{flex:none;width:16px;height:16px;opacity:.7}
+/* a game detail opened in the two-column lineup takes the full width */
+@media(min-width:664px){.order.lineup li:has([aria-expanded=true]){column-span:all}.order.lineup li:has([aria-expanded=true]) .game-details{grid-template-columns:minmax(0,.9fr) minmax(0,1fr);column-gap:28px;align-content:start}.order.lineup li:has([aria-expanded=true]) .game-details .art{grid-row:1/8}.order.lineup li:has([aria-expanded=true]) .game-details>:not(.art){grid-column:2}.order.lineup li:has([aria-expanded=true]) .lineup-actions{justify-content:flex-end}.order.lineup li:has([aria-expanded=true]) .lineup-actions .btn{flex:0 0 auto;width:auto;min-height:44px;padding-inline:28px;font-size:15px}}
+@media(min-width:664px){
+  .screen:has(>.art)>.phases{grid-row:1}.screen:has(>.art):has(>.phases)>.art{grid-row:2}.screen:has(>.art):has(>.phases)>.card{grid-row:2}
+  .screen:has(>.art):has(>.phases):has(>.card+.card)>.art{grid-row:2/4}.screen:has(>.art):has(>.phases):has(>.card+.card)>.card{grid-row:auto}
+}
+@media(min-width:1000px){
+  .launch{justify-content:flex-start;gap:14px;padding:0 16px}.launch small{display:block}.launch::after{margin-left:auto}
+  .hostbar .launch{height:62px}
+  .next-bar{max-width:none;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:18px;padding:10px 10px 10px 16px}.checks{flex-wrap:nowrap;justify-content:flex-start}.next-bar .btn{min-height:60px}
+  .r-host .screen.host:has(.review:not(.solo)){max-width:min(calc(100% - 2*var(--pad)),1180px)}.review:not(.solo){grid-template-columns:1fr 1fr;gap:20px}
+  .screen:has(.review:not(.solo))~.dock{inset-inline:calc(var(--rail) + max(var(--pad),calc((100% - var(--rail) - 1180px)/2))) max(var(--pad),calc((100% - var(--rail) - 1180px)/2))}
+  .phases{max-width:760px;justify-self:center;align-self:center}
+}
+/* phones have room for one more in the list, and keep the three checks on one line */
+@media(max-width:663px){.checks{gap:6px}.check-chip{min-height:36px;padding:0 10px 0 8px;font-size:13px;gap:5px}.check-chip .ic{width:16px;height:16px}.upnext~.peek.more{display:flex}.upnext~.peek.more~.peek.more{display:none}}
+/* an upright tablet is tall enough for the whole short list */
+@media(min-width:664px) and (max-width:999px) and (min-height:1000px){.peek.more{display:flex}}
+/* a very small phone keeps its height for the page itself; the menu still shows whether the TV is on */
+@media(max-width:663px) and (max-height:620px){.checks{display:none}}
+/* a tablet on its side is short: the banner gives the cards more room */
+@media(min-width:1000px) and (max-height:780px){
+  .poster{min-height:244px;padding-top:90px}.poster::before{height:70px}.poster h1{font-size:38px}.host-grid>.invite-block{margin-top:90px}.invite-row .qr{width:122px}
+  .host-grid{gap:18px}.host-grid>.panel{padding:18px 22px}.host-grid .panel-head{margin-bottom:8px}.roster .empty-note{margin-top:12px}.empty-do{padding-top:12px}
+}
+@media(min-width:1000px) and (max-width:1190px){.dashboard~.dock .check-chip{padding:0 10px 0 8px;font-size:13px}.dashboard~.dock .checks{gap:6px}}
