@@ -1,8 +1,9 @@
 // Mochi Party. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig, DICE_GAMES, VIDEO_SECONDS, VIDEO_SWEEP, VIDEO_ROUNDS, videoRound, videoScore } from './rules.mjs?v=20261225-67';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-67';
-import { paintPortraits } from './portraits.mjs?v=20261225-67';
+import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig, DICE_GAMES, VIDEO_SECONDS, VIDEO_SWEEP, VIDEO_ROUNDS, videoRound, videoScore, DEMO_SECONDS, demoAt } from './rules.mjs?v=20261225-70';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-70';
+import { paintPortraits } from './portraits.mjs?v=20261225-70';
+import { unlock, tidyCode } from './lock.mjs?v=20261225-70';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -80,7 +81,7 @@ const lenOf = g => (g === 'final' ? 30 : S.setup?.len?.[g] || G[g]?.t || 0);
 const videoMode = () => S.setup?.beatvideo !== false;
 const BEAT_TEXT = [
   { how: 'Take turns. Say each word as its card lights up. The host counts how many you get right on the beat.', need: 'A clear view of the TV or phone', win: 'Most words on beat out of eight wins.', format: '8 beats' },
-  { how: 'Take turns. Say each name on the beat as its photo lights up. The host taps Missed when someone slips, and the video keeps score.', need: 'Your video, added on the TV screen', win: 'Most rounds said on the beat wins.', format: '15 rounds' },
+  { how: 'Take turns. Say each name on the beat as its photo lights up. The host taps Missed when someone slips, and the video keeps score.', need: 'Your family code, typed once on the TV screen', win: 'Most rounds said on the beat wins.', format: '15 rounds' },
 ];
 function sync() {
   Object.assign(G.onbeat, BEAT_TEXT[+videoMode()]);
@@ -398,12 +399,13 @@ function olympicIntro(g){
   if(g==='vietnamese')return btn('editPhrases','Edit Vietnamese phrases','soft',sending?'disabled':'');
   if(g!=='onbeat')return '';
   const choose=(a,list,now)=>`<div class="steps-three ${list.length<3?'halves':''}">${list.map(([n,l])=>`<button data-a="${a}" data-i="${n}" aria-pressed="${now===n}">${l}</button>`).join('')}</div>`;
-  const how=`<h3>Play with</h3>${choose('vmode',[[1,'Your video'],[0,'Word cards']],+videoMode())}`;
-  if(videoMode())return `${how}<h3>Misses allowed</h3>${choose('vlives',[[1,'1'],[3,'3'],[0,'No limit']],maxMisses())}<p class="fine">A turn ends on the last miss. Add your video once with the <b>Add video</b> button on the TV screen.</p>`;
+  const demo=demoNow()?btn('stopdemo','Stop the demo','soft'):btn('playdemo',`${ic('tv')} Play a demo on the TV`,'soft');
+  const how=`${demo}${net.tv?'':'<p class="fine">Open the TV screen first, so everyone can watch.</p>'}<h3>Play with</h3>${choose('vmode',[[1,'Your video'],[0,'Word cards']],+videoMode())}`;
+  if(videoMode())return `${how}<h3>Misses allowed</h3>${choose('vlives',[[1,'1'],[3,'3'],[0,'No limit']],maxMisses())}<p class="fine">A turn ends on the last miss. On the TV screen, tap <b>Add video</b> once and type your family code.</p>`;
   return `${how}<h3>Beat speed</h3>${choose('tempo',[[1000,'Slow'],[750,'Normal'],[500,'Fast']],S.live.interval||750)}`;
 }
 
-// ---------- the beat game with your own video. The TV plays it from its own device, so it is never uploaded.
+// ---------- the beat game with your own video. The TV keeps its own copy: opened with the family code, or picked from the device.
 const maxMisses = () => S.setup?.lives ?? 3; // 0: no limit
 const videoAt = () => (S.live?.goAt ? (srv() - S.live.goAt) / 1000 : null);
 // the second this turn ended, or null while it is still going
@@ -453,6 +455,32 @@ picker.addEventListener('change', () => {
   };
   probe.src = url; probe.load();
 });
+// the locked copy on the website: the code is typed once on the TV screen, then this browser keeps the video
+const LOCKED = 'v/beat.bin';
+let opening = false, locked = null; // the download is kept for a second try at the code
+const locker = Object.assign(document.createElement('dialog'), { id: 'locker' });
+locker.setAttribute('aria-labelledby', 'locker-title');
+locker.innerHTML = `<form id="unlockform" novalidate><h2 id="locker-title">Open the family video</h2><p>Type your family code. This screen only asks once.</p>
+  <input id="familycode" aria-label="Family code" placeholder="xxxx-xxxx-xxxx" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <p class="oops" role="alert"></p><button class="btn gold">Open the video</button>
+  <div class="quiet-links">${link('pickvideo', 'Use a video file instead', 'type="button"')}${link('shutlocker', 'Close', 'type="button"')}</div></form>`;
+document.body.append(locker);
+async function openFamilyVideo() {
+  if (opening) return;
+  const input = locker.querySelector('input'), oops = locker.querySelector('.oops'), go = locker.querySelector('.btn');
+  if (!tidyCode(input.value)) { oops.textContent = 'Type the code first.'; return input.focus(); }
+  opening = true; oops.textContent = ''; go.disabled = true; go.textContent = 'Opening…';
+  movie.load(); // this tap is what lets Safari play it with sound later
+  try {
+    if (!locked) { const got = await fetch(LOCKED); if (!got.ok) throw new Error('missing'); locked = await got.arrayBuffer(); }
+    let bytes;
+    try { bytes = await unlock(locked, input.value); } catch { oops.textContent = 'That code didn’t work. Check it and try again.'; return; }
+    const file = new Blob([bytes], { type: 'video/mp4' });
+    useMovie(file); locked = null; input.value = ''; locker.close(); draw(); toast('Video ready on this screen');
+    movieDb('readwrite', s => s.put(file, 'beat')).catch(() => toast('Opened. If this screen reloads, type the code again.'));
+  } catch { oops.textContent = 'The video didn’t download. Check the internet and try again.'; }
+  finally { opening = false; go.disabled = false; go.textContent = 'Open the video'; }
+}
 // follow the host's clock, so the TV and the scoring are on the same round
 function syncMovie() {
   const on = role === 'tv' && step() === 'video' && movie.src, phase = on ? videoPhase() : '';
@@ -465,7 +493,61 @@ function syncMovie() {
 }
 // Safari only plays a video with sound after a tap has touched it
 document.addEventListener('click', () => { if (role === 'tv' && movie.src && movie.paused && !(step() === 'video' && videoPhase() !== 'wait')) movie.load(); }, true);
-const videoReady = () => (movie.src ? `<p class="vready">${ic('check')} Video ready on this screen</p>` : btn('pickvideo', 'Add the video on this screen', 'gold vadd'));
+const videoReady = () => (movie.src ? `<p class="vready">${ic('check')} Video ready on this screen</p>` : btn('unlockvideo', 'Open the family video', 'gold vadd'));
+
+// ---------- a practice round on the TV before the beat game: random mascots at the video's speed, nothing of the family's
+const DEMO_CAST = [[0,'snow'],[1,'deer'],[4,'bear'],[5,'tree'],[6,'cat'],[7,'fox'],[8,'bun'],[10,'frog'],[11,'duck'],[12,'owl'],[14,'pig']];
+let tvDemo = null, demoSkipped = 0, demoFrame = 0;
+// the demo that is running, started from the host's phone or on the TV itself
+function demoNow() {
+  if (step() !== 'intro' || cur() !== 'onbeat') return null;
+  return [S.live?.demo, tvDemo].filter(d => d && d.at > demoSkipped && srv() - d.at < DEMO_SECONDS * 1000).sort((a, b) => b.at - a.at)[0] || null;
+}
+const newDemo = wait => ({ at: Math.round(srv()) + wait, seed: Math.floor(Math.random() * 1e6) });
+// two names, one board in tidy rows and one mixed up: the same every time for one seed
+function demoDeal(seed) {
+  let x = seed + 1; const roll = n => (x = (x * 48271) % 2147483647) % n;
+  const a = roll(DEMO_CAST.length), b = (a + 1 + roll(DEMO_CAST.length - 1)) % DEMO_CAST.length;
+  const tidy = [0,0,0,0,1,1,1,1], mixed = [...tidy];
+  for (let i = 7; i > 0; i--) { const j = roll(i + 1); [mixed[i], mixed[j]] = [mixed[j], mixed[i]]; }
+  if (mixed.join() === tidy.join()) mixed.reverse();
+  return { pair: [DEMO_CAST[a], DEMO_CAST[b]], boards: [tidy, mixed] };
+}
+const demoLast = () => !videoMode() ? 'Say the most words on the beat to win.' : `Every round you say on the beat counts.${maxMisses() ? ` ${maxMisses() === 1 ? 'One miss' : `${maxMisses()} misses`} and your turn ends.` : ''}`;
+function demoStage(d) {
+  const { pair, boards } = demoDeal(d.seed);
+  const tile = k => `<figure class="demo-tile"><i style="background-position:${pair[k][0] % 4 * 100 / 3}% ${Math.floor(pair[k][0] / 4) * 100 / 3}%"></i><figcaption>${pair[k][1]}</figcaption></figure>`;
+  return `<div class="demo" data-own="1" data-k="demo-${d.at}" data-part="intro"><p class="demo-tag">Demo</p><p class="demo-count"></p>
+    ${boards.map((b, r) => `<div class="demo-grid" data-r="${r}" ${r ? 'hidden' : ''}>${b.map(tile).join('')}</div>`).join('')}
+    <p class="demo-say"></p><p class="demo-line"></p>
+    <div class="demo-card first"><h2>Watch how it works</h2><p>Say each name on the beat, as its box turns green.</p></div>
+    <div class="demo-card last"><h2>Got it?</h2><p>${demoLast()}</p></div></div>`;
+}
+// moves the demo along, one beat at a time
+function playDemo() {
+  demoFrame = 0;
+  const el = document.querySelector('#tv .demo'), d = demoNow();
+  if (!el || !d) return;
+  const s = demoAt((srv() - d.at) / 1000), now = [s.part, s.round, s.shown, s.lit].join();
+  if (now !== el.dataset.now) { el.dataset.now = now; showDemo(el, s); }
+  demoFrame = requestAnimationFrame(playDemo);
+}
+function showDemo(el, s) {
+  const grids = el.querySelectorAll('.demo-grid'), tiles = [...grids[s.round].children], line = el.querySelector('.demo-line'), say = el.querySelector('.demo-say');
+  el.dataset.part = s.part;
+  grids.forEach((g, r) => (g.hidden = r !== s.round));
+  el.querySelector('.demo-count').textContent = s.part === 'round' ? `${s.round + 1}/2` : '';
+  tiles.forEach((t, i) => { t.classList.toggle('up', i < s.shown); t.classList.toggle('lit', i === s.lit); });
+  if (s.round === 1 && s.lit >= 5) tiles[5].classList.add('missed'); // the second board shows one slip
+  say.textContent = s.lit >= 0 ? `${tiles[s.lit].textContent}!` : '';
+  say.classList.remove('pop'); void say.offsetWidth; say.classList.add('pop');
+  if (s.part !== 'round') line.textContent = '';
+  else if (s.lit < 0) { if (s.shown < 8) line.textContent = s.round ? 'Next round, mixed up. Say it with us!' : 'Each picture has a name.'; }
+  else line.textContent = !s.round ? 'Say each name as its box turns green.' : s.lit < 5 ? 'Say it with us!' : videoMode() ? 'Slip up? The host taps Missed.' : 'Stay on the beat!';
+  if (!gestured && !navigator.userActivation?.hasBeenActive) return;
+  if (s.lit >= 0) { tone(s.lit % 4 ? 300 : 200, 0.14, 0.3, 'sine'); tone(1300, 0.04, 0.07, 'square'); }
+  else if (s.part === 'round' && s.shown) tone(520, 0.06, 0.12);
+}
 
 function videoTv() {
   const p = S.live.p, phase = videoPhase(), on = phase === 'count' || phase === 'play';
@@ -476,7 +558,7 @@ function videoTv() {
 function videoHost() {
   const p = S.live.p, phase = videoPhase(), missed = S.live.missed || [], next = videoLeft(S.live.counts).find(i => i !== p);
   const card = body => `<section class="card pass olympic-card"><p class="lab">${videoNth()}</p><div class="beat-player">${pic(p)}<b>${E(name(p))}</b></div>${body}</section>`;
-  if (phase === 'wait') return [`${card('<h2>Ready when they are</h2><p class="fine">Check the TV shows their name. It needs your video added once, on that screen.</p>')}<div class="quiet-links">${link('vskip', 'Skip their turn')}</div>`, btn('vplay', 'Play the video', 'gold')];
+  if (phase === 'wait') return [`${card('<h2>Ready when they are</h2><p class="fine">Check the TV shows their name. It needs your family code typed there once.</p>')}<div class="quiet-links">${link('vskip', 'Skip their turn')}</div>`, btn('vplay', 'Play the video', 'gold')];
   if (phase === 'over') return [`${card(`<p class="lab">Rounds said on the beat</p>${stepper('vadjust', videoPoints(), ` / ${VIDEO_ROUNDS.length}`)}${videoDots(videoEnd())}<p class="fine">Judged one wrong? Change the number.</p>`)}<div class="quiet-links">${link('vretry', 'Replay this turn')}</div>`,
     btn('vnext', next === undefined ? 'Show the results' : `Next: ${E(name(next))}`, 'gold')];
   const t = videoAt(), r = videoRound(t), marked = missed.includes(r);
@@ -1026,7 +1108,7 @@ const CONF = Array.from({ length: 70 }, (_, i) => `<i style="left:${(i * 37) % 1
 let gestured = false, tvAnyway = false;
 function tvUI() {
   if (innerWidth < innerHeight && innerWidth < 700 && !tvAnyway) return `<i class="yoke trim"></i><main class="screen" data-k="tvphone"><div class="card pass"><h1>This looks like a phone</h1><p>The TV screen is made for a TV, or a laptop plugged into one.</p>${btn('role', 'Join the game instead', 'gold', 'data-r="join"')}${btn('tvanyway', 'Show the TV screen anyway', 'soft')}</div></main>`;
-  const s = step(); return `<div id="tv" ${lookAttrs(screenLook(screenOf(s)))}><i class="sky"></i><div class="stage" id="stage" data-own-style="1"><div class="tvs" data-k="t-${['ready', 'play', 'score'].includes(s) ? 'game' : s}-${s === 'lobby' || s === 'final' ? '' : cur()}">${stageTv(s)}</div></div>${['lobby', 'wheel', 'video'].includes(s) ? '' : roundProgress()}<div class="tvx">${videoMode() && GAMES.some(x => x.id === 'onbeat') ? btn('pickvideo', movie.src ? 'Change video' : 'Add video', 'soft sm') : ''}${btn('full', 'Full screen', 'soft sm')}${btn('role', 'Exit', 'soft sm', 'data-r=""')}</div>${gestured || navigator.userActivation?.hasBeenActive ? '' : `<button class="sound-hint" data-a="sound">${ic('sound')} Tap or press any key for sound</button>`}</div>`; }
+  const s = step(); return `<div id="tv" ${lookAttrs(screenLook(screenOf(s)))}><i class="sky"></i><div class="stage" id="stage" data-own-style="1"><div class="tvs" data-k="t-${['ready', 'play', 'score'].includes(s) ? 'game' : s}-${s === 'lobby' || s === 'final' ? '' : cur()}">${stageTv(s)}</div></div>${['lobby', 'wheel', 'video'].includes(s) || demoNow() ? '' : roundProgress()}<div class="tvx">${demoNow() ? btn('skipdemo', 'Skip demo', 'soft sm') : ''}${videoMode() && GAMES.some(x => x.id === 'onbeat') ? btn(movie.src ? 'pickvideo' : 'unlockvideo', movie.src ? 'Change video' : 'Add video', 'soft sm') : ''}${btn('full', 'Full screen', 'soft sm')}${btn('role', 'Exit', 'soft sm', 'data-r=""')}</div>${gestured || navigator.userActivation?.hasBeenActive ? '' : `<button class="sound-hint" data-a="sound">${ic('sound')} Tap or press any key for sound</button>`}</div>`; }
 function stageTv(s) {
   const g = cur(), x = G[g], many = P.length > 8 ? 'many' : '';
   if (s === 'lobby') return `<div class="lob"><i class="yoke"></i><div class="sign">${signContents(titleForTV())}</div><div class="ticket"><div class="qr">${qr()}</div><h2>Scan to join</h2></div><div class="crowd shelf ${P.length > 8 ? 'many' : ''}">${P.map((i, k) => `<span data-k="c${i}" style="--k:${k}" class="${role === 'tv' && (entering?.i === i || waiting.includes(i)) ? 'wait' : ''}">${pic(i)}<b>${E(name(i))}</b></span>`).join('') || '<p>Who’s in first?</p>'}</div>${mochi(tvLook().c === 'snow')}${role === 'tv' && entering ? `<div class="entrance" data-k="en${entering.i}"><i class="yoke"></i>${pic(entering.i)}<h2>${E(name(entering.i))}</h2><p>is in!</p></div>` : ''}</div>`;
@@ -1042,7 +1124,7 @@ function stageTv(s) {
   if (s === 'dice') return diceTv();
   if (s === 'duel' || s === 'duelReady') return `<div class='intro cup-tv'>${cupView()}</div>${frame(g)}`;
   const crew = teamsOk(g) ? rows(g) : [];
-  if (s === 'intro') return briefTv(g);
+  if (s === 'intro') return g === 'onbeat' && role === 'tv' && demoNow() ? demoStage(demoNow()) : briefTv(g);
   const ready = s === 'ready', done = s === 'score';
   return `<div class="intro game ${done ? 'scoring' : ''}"><h1>${x.n}</h1>${activeSolo(g)?`<div class="solo-turn">${faces(activeSolo(g))}<div><small>Now playing</small><b>${E(label(activeSolo(g)))}</b></div></div>`:''}${ready ? `<b class="three" id="three" data-own="1" data-k="three">3</b>` : done ? `<p class="up" data-k="up">${timeUp() ? 'Time’s up!' : 'Scores, please'}</p><p class="how">${g==='candles'?'Take turns. Count the candles you blew out with one shout.':g==='march'?'Freeze and measure your distance in inches. Inside counts as 0 inches.':'Enter your score on your phone. The host checks every one.'}</p>` : `<div data-k="ring">${ring()}</div>`}
   ${cast(crew.map(r => { const t = state(g, r.k); return `<span data-k="${r.k}" class="${t}">${faces(r)}<b>${E(label(r))}</b>${t === 'ok' ? ic('check') : t === 'sent' ? '<em>sent</em>' : t === 'give' ? '<em>gave up</em>' : ''}</span>`; }))}</div>${frame(g)}`;
@@ -1059,7 +1141,7 @@ function briefTv(g) {
   return `<div class="brief ${x.how.length > 110 || x.n.length > 18 ? 'long' : x.how.length < 96 ? 'short' : ''} ${square ? 'square' : 'wide'} ${drawn ? 'drawn' : ''} ${drawn && boards && res(g).teams.every(t => t.length < 5) ? 'few' : ''}">
     <section class="brief-info"><div class="brief-meta"><p>${progress()}</p>${roundDetails(g)}</div><h1 style="--w:${w}">${x.n}</h1>
       ${steps.length > 1 ? `<ol class="brief-how">${steps.map(t => `<li>${t}</li>`).join('')}</ol>` : `<p class="brief-how">${x.how}</p>`}
-      <p class="brief-win">${ic('cup')}<span>${winText(g)}</span></p>${g === 'onbeat' && videoMode() ? videoReady() : ''}</section>
+      <p class="brief-win">${ic('cup')}<span>${winText(g)}</span></p>${g === 'onbeat' ? `<div class="brief-acts">${videoMode() ? videoReady() : ''}${btn('tvdemo', 'Watch a demo', 'soft vdemo')}</div>` : ''}</section>
     <div class="brief-art">${x.k === WHEEL ? `<div class="wheelcam still">${wheelDisc()}</div>` : frame(g)}</div>
     <section class="brief-who"><h2>${teams ? 'Teams' : 'Playing'}</h2>${list || '<p>Drawing teams…</p>'}</section>
     <section class="brief-join">${qr()}<p><b>Scan to join</b>Late players welcome</p></section>
@@ -1174,7 +1256,7 @@ function draw() {
   const look = tvLook(); document.body.dataset.photo = PHOTOS.includes(look.b) ? look.b : ''; document.body.dataset.glow = role === 'join' && !joined() ? 'off' : look.g;
   document.documentElement.classList.toggle('deep', !role); document.querySelector('meta[name=theme-color]').content = role ? '#0b3b33' : '#07130f';
   for (const v of document.querySelectorAll('video:not(#movie)')) if (v.paused) { v.muted = true; v.play().catch(() => {}); }
-  if (role === 'tv') { recallMovie(); const box = document.querySelector('#tv .vbox'); if (box && movie.parentNode !== box) box.append(movie); }
+  if (role === 'tv') { recallMovie(); const box = document.querySelector('#tv .vbox'); if (box && movie.parentNode !== box) box.append(movie); if (!demoFrame && document.querySelector('#tv .demo')) demoFrame = requestAnimationFrame(playDemo); }
   const k = document.querySelector('main')?.dataset.k || ''; if (k !== stageKey) { stageKey = k; scrollTo(0, 0); }
   net.screen = role === 'tv' ? 'tv' : ''; keepAwake(); fit(); tick(); paint(); rattle();
 }
@@ -1195,7 +1277,7 @@ const loud = () => role === 'tv' || role === 'host';
 let sigNow = '', lateFor = -1;
 const lap = s => { const m = Math.floor(s / 60); return m ? `${m}:${(s % 60).toFixed(1).padStart(4, '0')}` : s.toFixed(1); };
 function tick() {
-  if (!open) return; syncMovie(); const s = step(), c = clk(), w = s === 'wheel' ? wheelOn() : null, z = s === 'quiz' ? quizOn() : null, now = [s, cur(), s==='beat' && beatNow(), s==='video' && [videoPhase(), videoPhase()==='count' && Math.ceil(-videoAt()), videoRound(videoAt() ?? 0), videoPoints()], s==='race' && raceNow(), w && spinning(w), w && landing(w), w?.n, z && [z.num, z.open, reading(z), late(z)]].join();
+  if (!open) return; syncMovie(); const s = step(), c = clk(), w = s === 'wheel' ? wheelOn() : null, z = s === 'quiz' ? quizOn() : null, now = [s, cur(), s==='beat' && beatNow(), s==='video' && [videoPhase(), videoPhase()==='count' && Math.ceil(-videoAt()), videoRound(videoAt() ?? 0), videoPoints()], s==='race' && raceNow(), s==='intro' && demoNow()?.at, w && spinning(w), w && landing(w), w?.n, z && [z.num, z.open, reading(z), late(z)]].join();
   if (now !== sigNow) { const was = sigNow; sigNow = now; if (was) { moment(s, w, z); draw(); return; } }
   if (s === 'duelReady' && $('cup-count')) $('cup-count').textContent = String(Math.max(1,Math.min(3,Math.ceil((S.live.goAt-srv())/1000))));
   if (c && (s === 'play' || s === 'ready')) {
@@ -1327,7 +1409,13 @@ const ACT = {
   firstBeat(){if(videoMode())videoTurn(who(cur())[0],{});else playBeat(0,{});},
   vmode(d){put('setup',{...S.setup,beatvideo:d.i==='1'});draw();},
   vlives(d){put('setup',{...S.setup,lives:+d.i});draw();},
-  pickvideo(){movie.load();picker.click();},
+  pickvideo(){locker.close();movie.load();picker.click();},
+  playdemo(){live({demo:newDemo(1200)});draw();},
+  stopdemo(){live({demo:null});draw();},
+  tvdemo(){tvDemo=newDemo(200);draw();},
+  skipdemo(){demoSkipped=Math.max(S.live?.demo?.at||0,tvDemo?.at||0);draw();},
+  unlockvideo(){locker.querySelector('.oops').textContent='';locker.showModal();locker.querySelector('input').focus();},
+  shutlocker(){locker.close();},
   moviego(){movieStuck=false;syncMovie();draw();},
   vplay(){if(step()==='video'&&videoPhase()==='wait'){live({goAt:srv()+READY});draw();}},
   vmiss(){
@@ -1492,6 +1580,7 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => { const d = e.target.dataset; if (d.ph !== undefined && phr?.[d.ph]) { phr[d.ph][d.w] = e.target.value; savePhr(); } });
 document.addEventListener('submit', async e => {
   e.preventDefault(); const id = e.target.id, blur = () => document.activeElement?.blur?.();
+  if(id==='unlockform') return openFamilyVideo();
   if(id==='translateform'){
     const editor=sheet;
     const list=editor.pairs.map(p=>({vi:p.vi.trim(),en:p.en.trim()})).filter(p=>p.vi||p.en), half=list.find(p=>!p.vi||!p.en);

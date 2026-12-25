@@ -13,6 +13,18 @@ export const VIDEO_ROUNDS = [191, 348, 505, 662, 821, 1135, 1292, 1449, 1606, 17
 export const videoRound = t => VIDEO_ROUNDS.filter(at => at <= t).length - 1;
 // rounds said on the beat by second t
 export const videoScore = (missed, t) => VIDEO_ROUNDS.filter((at, r) => at + VIDEO_SWEEP <= t && !missed.includes(r)).length;
+// the practice round before the beat game, at the video's speed (30 frames a second): two boards, then a last word
+const DEMO_LEAD = 1.8, DEMO_ROUND = 157 / 30, DEMO_LAST = 5, DEMO_SWEEP_AT = 78 / 30;
+const DEMO_POPS = [0, 9, 18, 27, 39, 48, 57, 66].map(f => f / 30);
+export const DEMO_SECONDS = DEMO_LEAD + 2 * DEMO_ROUND + DEMO_LAST;
+// at second t: the part that is on, the board, how many pictures are up and which one is lit (-1 for none)
+export function demoAt(t) {
+  if (t < DEMO_LEAD) return { part: 'intro', round: 0, shown: 0, lit: -1 };
+  const round = Math.floor((t - DEMO_LEAD) / DEMO_ROUND), u = t - DEMO_LEAD - round * DEMO_ROUND;
+  if (round > 1) return { part: t < DEMO_SECONDS ? 'end' : 'over', round: 1, shown: 8, lit: -1 };
+  const lit = u >= DEMO_SWEEP_AT && u < DEMO_SWEEP_AT + VIDEO_SWEEP ? Math.floor((u - DEMO_SWEEP_AT) / (VIDEO_SWEEP / 8)) : -1;
+  return { part: 'round', round, shown: DEMO_POPS.filter(p => p <= u).length, lit };
+}
 export const DICE_GAMES = new Set(['mitten']); // the host can swap real dice for on-screen ones
 export const HOST_SCORED = new Set([...RACES,...DUELS,'vietnamese','onbeat','quiz','mitten']);
 export const DUO = new Set([...RACES,'toss', 'candy', 'pants', 'hum']);
