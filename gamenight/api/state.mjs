@@ -28,10 +28,10 @@ const ROOT = 'gamenight3', EVENTS = ROOT + ':events'; // EVENTS holds the list o
 // each game night has its own hash; the first one keeps the original key, so nothing saved before is lost
 const FIRST = 'main', keyOf = id => (id === FIRST ? ROOT : `${ROOT}:e:${id}`);
 const night = new AsyncLocalStorage(), key = () => night.getStore(); // the game night this request is about
-const DUO = new Set(['toss', 'candy', 'pants', 'hum']);
-const GAMES = new Set(['scoop', 'stack', 'spoon', 'runway', 'straw', 'match', 'balloon', 'fish', 'mitten', 'cookie', 'shake', 'bells', 'wrap', 'wheel', 'quiz', ...DUO]);
-const IDS = new Set(['players', 'tiebreak', 'live', 'setup', ...GAMES]);
-const MAX_PLAYERS = 16, SLOTS = 60, FACES = 16; // people at once, people over the night, characters
+import {MAX_PLAYERS, DUO, GAMES, HOST_SCORED, validateScore, canSubmit, normalizePhrase as plain} from '../rules.mjs';
+import {AVATAR_COUNT, normalizeLook, portraitKey} from '../avatars.mjs';
+const IDS = new Set(['players','tiebreak','live','setup','marquee',...GAMES]);
+const SLOTS = 60;
 const MAX_WRONG = 30; // wrong PINs per home network every 5 minutes (guests on your wifi share this)
 
 class Setup extends Error {}
@@ -62,15 +62,11 @@ const pairs = flat => { const out = {}; for (let i = 0; i < (flat || []).length;
 const readAll = async () => pairs(await redis('HGETALL', key()));
 const get = async (...f) => (await redis('HMGET', key(), ...f)).map(parse);
 
-const rowOf = (g, game, i) => { if (!DUO.has(g)) return 'p' + i; const j = (game.teams || []).findIndex(t => t.includes(i)); return j < 0 ? '' : 't' + j; };
-const num = (x, max) => (typeof x === 'number' && x >= 0 && x <= max ? x : undefined);
-function clean(v) {
-  if (!v || typeof v !== 'object') return null;
-  if (v.give) return { give: 1 };
-  if (v.out) return { out: 1, c: num(v.c, 100) };
-  if (Array.isArray(v.t)) return v.t.length === 3 && v.t.every(x => [0, 1, 2, 3, 5].includes(x)) ? { t: v.t } : null;
-  if (num(v.n, 999) !== undefined) return { n: Math.floor(v.n) };
-  return num(v.s, 3600) !== undefined ? { s: v.s, d: num(v.d, 100) || 0 } : null;
+function rowOf(g,game,i){
+  if (game.who && !game.who.includes(i)) return '';
+  if (!DUO.has(g)) return 'p'+i;
+  const j=(game.teams||[]).findIndex(t=>t.includes(i));
+  return j<0?'':'t'+j;
 }
 
 // ---- Fortune Wheel. The phrase stays here: phones only ever get the letters found so far.
@@ -87,7 +83,6 @@ const isVowel = l => 'AEIOU'.includes(l);
 const base = c => c.replace(/[đĐ]/g, 'D').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 const isLetter = c => /^[A-Z]$/.test(base(c));
 // accents, spaces, punctuation and repeated letters don't matter when solving
-const plain = t => [...String(t).normalize('NFC')].map(base).join('').replace(/[^A-Z0-9]/g, '').replace(/(.)\1+/g, '$1');
 const cash = (w, i) => (w.money[i] || 0) + (w.round[i] || 0);
 const allCash = w => Object.fromEntries(w.order.map(i => [i, cash(w, i)]));
 const left = w => [...new Set([...w.phrase].filter(isLetter).map(base))].filter(l => !w.letters.includes(l));
@@ -108,6 +103,7 @@ function pass(w, from) {
 function nextTurn(w, now, from = now) { if (!pass(w, from)) endPhrase(w, now, { k: 'none' }); }
 // returns an error message, or nothing when the move counted
 function move(w, i, m, now) {
+  if (m.id !== w.id || m.version !== w.n) return 'The wheel changed. Try again.';
   if (w.phase === 'solved') return 'This phrase is finished.';
   if (m.give) { // sit out the rest of this phrase, on any turn
     if (w.out.includes(i)) return;
@@ -174,7 +170,13 @@ const withWheel = fn => locked(async () => {
 // ---- the guest list. names[i], av[i] (character) and off (people who left) stay in step.
 const tidyName = n => String(n || '').replace(/\s+/g, ' ').trim().slice(0, 18);
 const here = p => p.names.map((_, i) => i).filter(i => !p.off.includes(i));
-const face = (p, want, i) => { const used = here(p).filter(x => x !== i).map(x => p.av[x]); if (Number.isInteger(want) && want >= 0 && want < FACES && !used.includes(want)) return want; for (let a = 0; a < FACES; a++) if (!used.includes(a)) return a; return 0; };
+function face(p,want,i){
+  const used=new Set(here(p).filter(x=>x!==i).map(x=>portraitKey(p.av[x])));
+  const a=Number.isInteger(want)&&want>=0&&want<AVATAR_COUNT ? want : normalizeLook(want);
+  if (a!=null && !used.has(portraitKey(a)))return a;
+  for(let n=0;n<AVATAR_COUNT;n++)if(!used.has(String(n)))return n;
+  return 0;
+}
 const guests = fn => locked(async () => {
   const all = await readAll(), p = { names: [], av: [], off: [], ...parse(all.players) };
   const out = await fn(p, all);
@@ -192,9 +194,9 @@ const join = (token, { name, av }) => guests(async (p, all) => {
   if (same !== undefined && (mine !== undefined || all['s:' + same])) return { error: `Someone is already called ${name}. Add a letter or two.` };
   let i = mine ?? same;
   if (i === undefined) { i = addGuest(p, name, av); if (i < 0) return { error: 'The party is full (16 players).' }; }
-  p.names[i] = name; p.av[i] = face(p, Number.isInteger(av) ? av : p.av[i], i);
+  p.names[i] = name; p.av[i] = face(p, av ?? p.av[i], i);
   await redis('HSET', key(), 's:' + i, sha(token));
-  return { i };
+  return { i, av:p.av[i] };
 });
 const act = (i, m) => withWheel(w => { if (!w) return { error: 'The wheel hasn’t started.' }; const error = move(w, i, m, Date.now()); return error ? { error } : { w }; });
 
@@ -275,7 +277,7 @@ async function changeEvent(m, { now, list }) {
     if (list.length >= MAX_EVENTS) return { error: 'That’s a lot of game nights. Delete an old one first.' };
     const made = randomBytes(5).toString('hex');
     // start with the open night's game list, wheel phrases and quiz questions, but no players or scores
-    const keep = ['setup', 'phrases', 'questions'], had = await redis('HMGET', keyOf(now), ...keep), copy = keep.flatMap((k, i) => (had[i] ? [k, had[i]] : []));
+    const keep = ['setup', 'phrases', 'questions', 'translations'], had = await redis('HMGET', keyOf(now), ...keep), copy = keep.flatMap((k, i) => (had[i] ? [k, had[i]] : []));
     if (copy.length) await redis('HSET', keyOf(made), ...copy);
     if (list.length === 1) await save(list[0]); // the first one is only written down once there is a second
     await save({ id: made, n, d });
@@ -304,7 +306,9 @@ export default async function handler(req, res) {
         else if (k.startsWith('s:')) seats.push(+k.slice(2));
         else if (k.startsWith('p:' + live)) plays[k.slice(2)] = parse(v);
       }
-      const data = { site: SITE, e, events, docs, plays, seats, wheel: live === 'wheel:' ? shown(parse(all.wheel)) : null, quiz: live === 'quiz:' ? quizNow(all, Date.now()) : null }, h = sha(JSON.stringify(data)).slice(0, 12);
+      const reader=req.headers['x-player-token'];
+      const me=typeof reader==='string' && reader.length>=16 ? seats.find(i=>all['s:'+i]===sha(reader)) : undefined;
+      const data = { site: SITE, e, events, docs, plays, seats, me:me??-1, wheel: live === 'wheel:' ? shown(parse(all.wheel)) : null, quiz: live === 'quiz:' ? quizNow(all, Date.now()) : null }, h = sha(JSON.stringify(data)).slice(0, 12);
       const had = new URL(req.url, 'http://x').searchParams.get('h');
       return res.status(200).json(had === h ? { now: Date.now(), h, same: 1 } : { now: Date.now(), h, ...data });
     }
@@ -331,16 +335,20 @@ async function write(req, body, nights, { no, ok, reply }) {
     if (wheel) return reply(await act(i, wheel));
     if (quiz) return reply(await answer(i, quiz));
     const { g, r } = play || {};
-    if (!GAMES.has(g) || g === 'wheel' || g === 'quiz') return no(400, 'Bad score data');
-    const [game, live] = await get(g, 'live');
-    if (!game || !live || live.g !== g || game.done || game.r !== r) return no(409, 'That game is closed.');
-    const row = rowOf(g, game, i), v = clean(play.v);
-    if (!row || !v) return no(400, 'Bad score data');
-    const f = `p:${g}:${r}:${row}`, [old] = await get(f), back = game.back?.[row] || 0;
-    // one try only, unless the host sent it back
-    if (old && old.back === back) return no(409, 'You already sent this score. Ask the host to send it back.');
-    await redis('HSET', key(), f, JSON.stringify({ v, by: i, back }));
-    return ok();
+    if (!GAMES.has(g) || g==='wheel' || HOST_SCORED.has(g))return no(400,'Bad score data');
+    return locked(async()=>{
+      const [game,live,players,setup]=await get(g,'live','players','setup');
+      if(!players || !here(players).includes(i) || await redis('HGET',key(),seat)!==sha(token))return no(403,'Join again.');
+      if(!game || !live || live.g!==g || game.done || game.r!==r)return no(409,'That game is closed.');
+      const row=rowOf(g,game,i),v=validateScore(g,play.v,live.roundLen||live.clk?.len||setup?.len?.[g]||300);
+      if(!row||!v)return no(400,'Enter a valid score for this game.');
+      if((g==='snowman'||g==='wrap') && live.solo && live.solo!==row)return no(409,'It is not your turn yet.');
+      if(!canSubmit(g,live,Date.now(),v))return no(409,'Wait until the host opens score entry.');
+      const f='p:'+g+':'+r+':'+row, [old]=await get(f), back=game.back?.[row]||0;
+      if((old && old.back===back)||game.v?.[row])return no(409,'Ask the host to send the score back.');
+      await redis('HSET',key(),f,JSON.stringify({v,by:i,back}));
+      return ok();
+    });
   }
   // any screen may report that a turn ran out; it only counts when the time is really up
   if (body.late !== undefined) return reply(await withWheel(w => {
@@ -360,10 +368,21 @@ async function write(req, body, nights, { no, ok, reply }) {
   if (body.check) return ok();
   if (body.event) { const r = await changeEvent(body.event, nights); return r.error ? no(409, r.error) : ok(r); }
   if (body.guest) {
-    const g = body.guest, r = await guests(async p => {
+    const g = body.guest, r = await guests(async (p, all) => {
       if (g.add) { const n = tidyName(g.add); if (!n) return { error: 'Type a name first.' }; if (here(p).some(i => p.names[i].toLowerCase() === n.toLowerCase())) return { error: `${n} is already on the list.` }; const i = addGuest(p, n); return i < 0 ? { error: 'The party is full (16 players).' } : { i }; }
       if (!Number.isInteger(g.i) || !(g.i in p.names)) return { error: 'That player isn’t on the list.' };
-      if (g.name !== undefined) { const n = tidyName(g.name); if (!n) return { error: 'Type a name first.' }; p.names[g.i] = n; }
+      if (g.name !== undefined) { const n = tidyName(g.name); if (!n) return { error: 'Type a name first.' }; if (here(p).some(i=>i!==g.i && p.names[i].toLowerCase()===n.toLowerCase())) return { error: 'That name is already in use.' };
+        p.names[g.i] = n;
+      }
+      if (g.remove && parse(all.live)?.g === 'wheel' && parse(all.live)?.step === 'play') {
+        const w = parse(all.wheel);
+        if (w && w.phase !== 'solved' && w.order.includes(g.i) && !w.out.includes(g.i)) {
+          w.out.push(g.i);
+          if (w.order[w.turn] === g.i) nextTurn(w, Date.now(), Math.max(Date.now(), w.settle || 0));
+          w.n++;
+          await redis('HSET', key(), 'wheel', JSON.stringify(w));
+        }
+      }
       if (g.remove) { if (!p.off.includes(g.i)) p.off.push(g.i); await redis('HDEL', key(), 's:' + g.i); }
       if (g.restore) { p.off = p.off.filter(i => i !== g.i); p.av[g.i] = face(p, p.av[g.i], g.i); }
       if (g.free) await redis('HDEL', key(), 's:' + g.i);
@@ -372,9 +391,29 @@ async function write(req, body, nights, { no, ok, reply }) {
     return r.error ? no(409, r.error) : ok(r);
   }
   if (body.reset) { // scores only, or everyone too; phrases, questions and the game list stay
-    const old = Object.keys(await readAll()).filter(k => !['phrases', 'questions', 'setup'].includes(k) && (body.reset === 'all' || !(k === 'players' || k.startsWith('s:'))));
+    const old = Object.keys(await readAll()).filter(k => !['phrases', 'questions', 'setup','marquee','translations'].includes(k) && (body.reset === 'all' || !(k === 'players' || k.startsWith('s:'))));
     if (old.length) await redis('HDEL', key(), ...old);
     return ok();
+  }
+  if(body.id==='marquee'){
+    const title=body.data?.title;
+    if(typeof title!=='string'||title.length>48)return no(400,'Use up to 48 characters.');
+    await redis('HSET',key(),'marquee',JSON.stringify({title:title.trim().replace(/\s+/g,' ')}));
+    return ok();
+  }
+  if(body.translations){
+    if(body.translations!==true){
+      const list=body.translations;
+      if(!Array.isArray(list)||list.length!==5||!list.every(p=>[p?.vi,p?.en].every(t=>typeof t==='string'&&t.trim()&&t.length<=60)))return no(400,'Fill in all five phrases and meanings.');
+      await redis('HSET',key(),'translations',JSON.stringify(list.map(p=>({vi:p.vi.trim(),en:p.en.trim()}))));
+    }
+    return ok({translations:(await get('translations'))[0]||[
+      {vi:'đầu ngu',en:'Stupid head / idiot'},
+      {vi:'Giáng sinh vui vẻ',en:'Merry Christmas'},
+      {vi:'Ông già Noel',en:'Santa Claus'},
+      {vi:'Cây thông Noel',en:'Christmas tree'},
+      {vi:'Người tuyết',en:'Snowman'}
+    ]});
   }
   if (body.phrases) {
     if (Array.isArray(body.phrases)) {
@@ -410,6 +449,6 @@ async function write(req, body, nights, { no, ok, reply }) {
   }
   const text = JSON.stringify(body.data);
   if (!IDS.has(body.id) || body.id === 'players' || typeof body.data !== 'object' || !body.data || text.length > 20000) return no(400, 'Bad score data');
-  await redis('HSET', key(), body.id === 'wheel' ? 'd:wheel' : body.id, text);
+  await locked(()=>redis('HSET', key(), body.id === 'wheel' ? 'd:wheel' : body.id, text));
   return ok();
 }

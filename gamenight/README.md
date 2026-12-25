@@ -24,27 +24,38 @@ Do steps 3 and 4 above, then run `npx vercel --prod` again.
 ## At the party
 
 1. **TV:** open the link on the TV or a laptop plugged into it, and choose **This is the TV**.
-2. **Your phone:** open the link, choose **I'm the host** and enter the PIN. Tap **I'm playing too** if you are.
-3. **Everyone else:** scan the code on the TV, type a name and pick a character. For someone without a phone, tap **Add** on the host's phone.
+2. **Your phone:** open the link, choose **I'm the host** and enter the PIN. Tap **Join as host** if you are.
+3. **Everyone else:** scan the code on the TV, type a name and pick a character. For someone without a phone, tap **Add player** on the host's phone.
 4. Tap **Start game night**. From there the gold button at the bottom is always the next step.
 
 Only the host approves scores. **Send back** lets that player enter it again.
-**Menu** has the players, the game list and order, scores, the wheel's phrases, and Start over.
+The host tabs stay visible throughout the night. Use **Tonight** to edit the TV opening title or share the join code. During play this tab becomes **Live**. **Games** controls order and timers, **Players** manages the roster, and **Scores** shows standings. **Settings** includes game editors, display options and reset controls.
+
+## Christmas Olympics
+
+Open **Games → Library → Olympics** to choose games individually or add the collection. Adding the collection keeps the existing order and skips duplicates. It includes Test Your Vietnamese, Say the Word on Beat!, Fortune Wheel, Brr! I’m Shivering!, Ice Fishing, Candy Cane/Cup Relay, Snow Plow and Do You Want to Build a Snowman? Edit the five prompts in **Settings → Vietnamese phrases** before the round.
+
+## Fortune Wheel
+
 Fortune Wheel: phones never receive the hidden phrase. The starter phrases are in api/state.mjs, so add your own in the app if players might read this code.
 
 ## Christmas Quiz
 
-Add it from **Menu > Games and order**. Write your own questions in **Menu > Quiz questions**: a question, the right answer and one to three wrong ones.
+Add it from **Games → Library**. Write your own questions in **Settings → Quiz questions**: a question, the right answer and one to three wrong ones.
 Your newest questions are asked first. Phones never receive the right answer until the question closes.
 
 ## More than one game night
 
-**Menu > Game nights** has a list of dates. Tap **Add a game night**, give it a name and pick a date, then tap **Open** when you want to play it.
+**Settings → Name & date** has a list of dates. Tap **Add a game night**, give it a name and pick a date, then tap **Open** when you want to play it.
 Each one keeps its own players and scores. The TV and every phone follow the one that is open, on the same link and QR code, so people join again for each new one.
+
+## Local development
+
+Run `npm test` with Node.js 20 or newer. Run `npm run dev` and open http://127.0.0.1:4173/#host with test PIN `1234`. This server uses temporary in-memory data and needs no production credentials.
 
 ## Files
 
 - `index.html`, `app.js`, `app.css`, `tv.css`: the three views (player, host, TV)
 - `net.js`: talks to the server
 - `api/state.mjs`: the server, including the wheel
-- `s/`: game animations and stills, `p0.png` to `p15.png`: characters, `f/`: fonts (OFL licensed)
+- `art/`: game animations and stills, `p0.png` to `p15.png`: characters, `f/`: fonts (OFL licensed)

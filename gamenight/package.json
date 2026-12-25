@@ -1,0 +1,9 @@
+{
+  "name": "christmas-game-night",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node dev/serve.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}
