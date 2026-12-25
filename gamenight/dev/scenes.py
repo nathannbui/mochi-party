@@ -1,4 +1,4 @@
-# Renders the photo backgrounds in bg/ with Blender: pip install bpy, then python3 dev/scenes.py <ornaments|forest|tree|snow> <out.png> [scale] [samples]
+# Renders the photo backgrounds in bg/ with Blender: pip install bpy, then python3 dev/scenes.py <ornaments|forest|tree|snow|cups> <out.png> [scale] [samples]
 import bpy, math, random, sys
 import numpy as np
 from mathutils import Vector, Matrix
@@ -161,4 +161,31 @@ if name == 'forest':
     for i in range(900): y = rng.uniform(-9, 20); inst(o.data, (rng.uniform(-9, 9) * (1 + max(0, y) * .05), y, rng.uniform(.2, 10)), s=rng.uniform(.01, .024))
     v = w.node_tree.nodes; sc.world.mist_settings.use_mist = False
     camera((-.6, -11.5, 2.5), (-5.9, 14, 3.4), 36, 26, 1.8)
+if name == 'cups':  # the first screen: a tower of cups on a felt game table
+    sc.render.resolution_x, sc.render.resolution_y = 1290, 1720; sky((.02, .035, .03), .3)
+    def lathe(profile, m, seg=128):
+        k = len(profile); V = [(r * math.cos(a), r * math.sin(a), z) for a in (2 * math.pi * i / seg for i in range(seg)) for r, z in profile]
+        return mesh('lathe', V, [(i * k + j, ((i + 1) % seg) * k + j, ((i + 1) % seg) * k + j + 1, i * k + j + 1) for i in range(seg) for j in range(k - 1)], m)
+    felt = mat('felt', (.006, .05, .031), .95); noise_bump(felt, 60, .5, .012, 12); b = felt.node_tree.nodes['Principled BSDF']; b.inputs['Sheen Weight'].default_value = .5; b.inputs['Sheen Roughness'].default_value = .5; b.inputs['Sheen Tint'].default_value = (.2, .8, .5, 1)
+    bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, 0)); bpy.context.object.data.materials.append(felt)
+    gold = mat('gold', (.9, .52, .14), .15, 1); red = mat('red', (.42, .008, .018), .13, .55, coat=1); deep = mat('deep', (.01, .12, .07), .15, .6, coat=1); matte = mat('matte', (.8, .42, .1), .4, .9)
+    plastic = mat('plastic', (.56, .008, .016), .24, 0, coat=.5, sub=.08)
+    R = lambda z: .43 - .125 * z  # upside down: wide rim on the table
+    prof = [(R(0) - .02, .0), (R(0) + .012, .0), (R(0) + .026, .018), (R(0) + .022, .04), (R(0) + .002, .05)]
+    for z in np.linspace(.07, .95, 90): prof.append((R(z) + (.009 if .3 < z < .34 or .66 < z < .7 or z > .83 else 0) - (.006 if .1 < z < .13 else 0), z))
+    prof += [(.315, .975), (.3, .985), (.28, .985), (.268, .975), (.262, .95), (.255, .935), (.0005, .935)]
+    cup = lathe(prof, plastic)
+    for row, n in enumerate((3, 2, 1)):
+        for i in range(n): inst(cup, ((i - (n - 1) / 2) * .915 + rng.uniform(-.012, .012), rng.uniform(-.03, .03), row * .99), (0, 0, rng.uniform(0, 6)))
+    P = [(math.sin(i * math.pi / 5) * (.36 if i % 2 == 0 else .165), math.cos(i * math.pi / 5) * (.36 if i % 2 == 0 else .165)) for i in range(10)]
+    V = [(x, y, z) for y in (-.03, .03) for x, z in P] + [(0, -.12, 0), (0, .12, 0)]; F = [(i, (i + 1) % 10, 20) for i in range(10)] + [(10 + (i + 1) % 10, 10 + i, 21) for i in range(10)] + [(i, 10 + i, 10 + (i + 1) % 10, (i + 1) % 10) for i in range(10)]
+    o = inst(mesh('star', V, F, gold, False), (0, 0, 3.24), (0, 0, .22)); m = o.modifiers.new('b', 'BEVEL'); m.width = .014; m.segments = 3
+    for r, x, y, m in [(.36, -1.72, .35, gold), (.27, -1.62, -.72, red), (.42, 1.78, .5, red), (.25, 1.5, -.62, gold), (.2, 2.02, -.35, deep), (.3, -2.3, 1.1, deep), (.17, -1.12, -.95, matte)]: ornament(r, (x, y, r), m, gold, (rng.uniform(-.8, .2), rng.uniform(-.7, .7), 0))
+    ds = [mesh('spray%d' % i, *needles(spray(1.4, 10), 80, .13, .0045), green) for i in range(3)]
+    for k in range(18): s = 1 if k % 2 else -1; inst(ds[k % 3], (s * rng.uniform(1.5, 2.6), rng.uniform(.2, 1.7), rng.uniform(.08, .3)), (rng.uniform(-.2, .2), rng.uniform(-.1, .1), (0 if s < 0 else math.pi) + rng.uniform(-1.2, 1.2) + math.pi), rng.uniform(.8, 1.15))
+    bokeh(150, (-9, 9), (7, 20), (.5, 11), .055, 11, [(1, .4, .08), (1, .48, .13), (1, .3, .05)]); bokeh(60, (-6, 6), (5, 9), (.4, 6.5), .03, 14, [(1, .42, .1)]); bokeh(16, (-8, 8), (8, 14), (.6, 9), .055, 9, [(1, .03, .02)])
+    for k in range(70): inst(ds[k % 3], (rng.uniform(-6, 6), rng.uniform(4.5, 6.5), rng.uniform(.1, 6.5)), (rng.uniform(-.5, .5), rng.uniform(.3, .8), -math.pi / 2 + rng.uniform(-1, 1)), rng.uniform(1.3, 1.9))
+    area((0, 1.5, 7), (0, 6, 3), 4, 260, (1, .7, .42)); area((-1.6, -6, 4.4), (0, 0, 3.3), .9, 60, (1, .9, .75))
+    area((-3.6, -4, 5.5), (0, 0, 1.4), 2.6, 420, (1, .86, .7)); area((4.5, 2.5, 4), (0, 0, 1.6), 1.6, 330, (1, .66, .38)); area((3.4, -5, 1.8), (0, 0, 1.2), 1.2, 45, (.75, 1, .9))
+    camera((0, -9.4, 2.05), (0, 0, 1.3), 46.5, 9.0, .2)
 sc.render.image_settings.file_format = 'PNG'; sc.render.filepath = out; bpy.ops.render.render(write_still=True)

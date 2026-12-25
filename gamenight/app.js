@@ -1,8 +1,8 @@
 // Christmas Game Night. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-27';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-27';
-import { paintPortraits } from './portraits.mjs?v=20261225-27';
+import { drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES } from './rules.mjs?v=20261225-30';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-30';
+import { paintPortraits } from './portraits.mjs?v=20261225-30';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -311,10 +311,12 @@ function draft(g) {
 
 // ================= choosing what this screen is
 function chooseUI() {
-  return `<main class="screen choose" data-k="choose"><div class="hero">${demo('party')}</div><i class="yoke"></i><h1>${E(tonight().n)}</h1>${tonight().d ? `<p class="day">${day(tonight().d)}</p>` : ''}<p>What is this screen for?</p>
-  <button class="opt gold" data-a="role" data-r="join">${ic('phone')}<span>I’m playing<small>Join on this phone</small></span></button>
-  <button class="opt" data-a="role" data-r="host">${ic('crown')}<span>I’m the host<small>Run the games and check scores</small></span></button>
-  <button class="opt" data-a="role" data-r="tv">${ic('tv')}<span>This is the TV<small>Show the game to everyone</small></span></button>${mochi()}</main>`;
+  const { n, d } = tonight(), way = (r, i, t, s) => `<button class="way" data-a="role" data-r="${r}">${ic(i)}<span><b>${t}</b><small>${s}</small></span></button>`;
+  return `<main class="choose" data-k="choose"><div class="scene"><i role="img" aria-label="A tower of red cups with a gold star on top"></i></div>
+  <div class="door"><h1 class="${n.length > 22 ? 'long' : ''}">${E(n)}</h1>${d ? `<p class="day">${day(d)}</p>` : ''}
+  <button class="enter" data-a="role" data-r="join"><span><b>I’m playing</b><small>${P.length ? `${P.length === 1 ? '1 person is' : `${P.length} people are`} in` : 'Join on this phone'}</small></span><span class="stack">${P.slice(0, 3).map(i => pic(i)).join('')}</span>${ic('right')}</button>
+  <div class="ways">${way('host', 'crown', 'I’m the host', 'Run the games')}${way('tv', 'tv', 'This is the TV', 'Show the game')}</div>
+  ${mochi()}</div><i class="yoke trim"></i></main>`;
 }
 // ================= a player's phone
 const joined = () => me >= 0 && P.includes(me) && net.seats.includes(me);
@@ -842,7 +844,7 @@ function tvUI() { const s = step(); return `<div id="tv" ${lookAttrs()}><i class
 const scan = () => `<div class="scan">${qr()}<p><b>Scan to join</b>Late players welcome</p></div>`;
 function stageTv(s) {
   const g = cur(), x = G[g], many = P.length > 8 ? 'many' : '';
-  if (s === 'lobby') return `<div class="lob"><i class="yoke"></i><div class="sign">${signContents(titleForTV())}</div><div class="ticket"><div class="qr">${qr()}</div><h2>Scan to join</h2></div><div class="crowd shelf ${P.length > 8 ? 'many' : ''}">${P.map(i => `<span data-k="c${i}">${pic(i)}<b>${E(name(i))}</b></span>`).join('') || '<p>Who’s in first?</p>'}</div>${mochi(tvLook().c === 'snow')}</div>`;
+  if (s === 'lobby') return `<div class="lob"><i class="yoke"></i><div class="sign">${signContents(titleForTV())}</div><div class="ticket"><div class="qr">${qr()}</div><h2>Scan to join</h2></div><div class="crowd shelf ${P.length > 8 ? 'many' : ''}">${P.map((i, k) => `<span data-k="c${i}" style="--k:${k}" class="${role === 'tv' && (entering?.i === i || waiting.includes(i)) ? 'wait' : ''}">${pic(i)}<b>${E(name(i))}</b></span>`).join('') || '<p>Who’s in first?</p>'}</div>${mochi(tvLook().c === 'snow')}${role === 'tv' && entering ? `<div class="entrance" data-k="en${entering.i}"><i class="yoke"></i>${pic(entering.i)}<h2>${E(name(entering.i))}</h2><p>is in!</p></div>` : ''}</div>`;
   if (s === 'final') { const { L, tie } = totals();
     return tie ? `<div class="duel"><h1>Tied for ${tie[0].pl === 1 ? '1st' : '2nd'}!</h1><div class="crowd">${tie.map(l => `<span>${pic(l.i)}<b>${E(name(l.i))}</b></span>`).join('')}</div><p>One last round of Straw Suck Up decides it.</p></div>` : `<div class="conf">${CONF}</div><div class="champ">${pic(L[0].i, 'huge')}<h1>${E(name(L[0].i))}</h1><p>wins the grand prize with ${L[0].t} points</p>${L[1]?`<div class="up2">${pic(L[1].i)}<span><b>${E(name(L[1].i))}</b> gets the runner-up gift</span></div>`:''}</div><div class="panel side ${many}"><h2>Final scores</h2>${lead()}</div>`; }
   if(s==='results'&&x.k==='race')return stageBox(`<p class="lab">${x.n}</p><h1>${teamName(+ranked(g)[0].k[1])} wins!</h1>${teamBoard(g)}`);
@@ -888,8 +890,33 @@ function morph(a, b) {
   while (a.childNodes.length > i) a.lastChild.remove();
 }
 const tpl = document.createElement('template'); let stageKey = '';
+// ---------- entrances: on the TV's starting screen everyone who joins gets a moment of their own, one after another
+let greeted = null, greetedFor, waiting = [], entering = null;
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+function greet() {
+  if (role !== 'tv' || step() !== 'lobby') { greeted = null; waiting = []; entering = null; return; }
+  if (!greeted || greetedFor !== net.e) { greeted = new Set(P); greetedFor = net.e; waiting = []; entering = null; return; }   // already here when the TV opened
+  for (const i of P) if (!greeted.has(i)) { greeted.add(i); waiting.push(i); }
+  waiting = waiting.filter(i => P.includes(i));
+  if (entering && !P.includes(entering.i)) entering = null;
+  if (!entering && waiting.length) enter();
+}
+function enter() {
+  const me_ = entering = { i: waiting.shift() }; SND.join();
+  setTimeout(async () => {   // a crowd at the door goes faster
+    if (entering !== me_) return;
+    const from = document.querySelector('.entrance .pic'), to = document.querySelector(`.crowd [data-k="c${me_.i}"] .pic`);
+    if (from && to && !still.matches) {
+      const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), k = a.width / from.offsetWidth, x = (b.x + b.width / 2 - a.x - a.width / 2) / k, y = (b.y + b.height / 2 - a.y - a.height / 2) / k;
+      from.closest('.entrance').classList.add('leave');
+      await from.animate([{ transform: 'none' }, { transform: `translate(${x * .45}px,${y * .3 - 60}px) scale(${(1 + b.width / a.width) / 2})`, offset: .45 }, { transform: `translate(${x}px,${y}px) scale(${b.width / a.width})` }], { duration: 620, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' }).finished.catch(() => {});
+    }
+    if (entering === me_) { entering = null; draw(); }
+  }, Math.max(1100, 2500 - waiting.length * 350));
+}
 function draw() {
   if (!open) return;
+  greet();
   const h = role === 'tv' ? tvUI() : role === 'host' ? hostUI() : role === 'join' ? playerUI() : chooseUI();
   tpl.innerHTML = h + sheetUI() + (net.error ? `<p class="offline" role="status">${E(net.error)}</p>` : '');
   morph($('app'), tpl.content); paintPortraits(); document.body.className = `r-${role || 'none'}${sheet && !mainTab() ? ' over' : ''}${document.body.classList.contains('idle') ? ' idle' : ''}`;
@@ -908,7 +935,7 @@ addEventListener('resize', fit);
 // ---------- sound
 let ac = null, last = {};
 function tone(f, d, v = 0.2, type = 'triangle', at = 0) { try { ac ??= new AudioContext(); if (ac.state === 'suspended') ac.resume(); const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.008); g.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d); } catch {} }
-const SND = { tick: () => tone(1500, 0.03, 0.06, 'square'), beep: () => tone(620, 0.16), go: () => { tone(930, 0.5, 0.25); tone(1395, 0.5, 0.12); }, end: () => [0, 0.22, 0.44].forEach(a => tone(300, 0.2, 0.25, 'sawtooth', a)), ding: n => { for (let i = 0; i < Math.min(n, 6); i++) { tone(1320, 0.7, 0.2, 'sine', i * 0.24); tone(2640, 0.4, 0.06, 'sine', i * 0.24); } }, buzz: () => { tone(140, 0.55, 0.25, 'sawtooth'); tone(147, 0.55, 0.2, 'sawtooth'); }, sad: () => [392, 370, 349, 294].forEach((f, i) => tone(f, 0.3, 0.2, 'sawtooth', i * 0.24)), win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.45, 0.2, 'triangle', i * 0.13)) };
+const SND = { join: () => [659, 880, 1319].forEach((f, i) => tone(f, 0.5, 0.16, 'triangle', i * 0.11)), tick: () => tone(1500, 0.03, 0.06, 'square'), beep: () => tone(620, 0.16), go: () => { tone(930, 0.5, 0.25); tone(1395, 0.5, 0.12); }, end: () => [0, 0.22, 0.44].forEach(a => tone(300, 0.2, 0.25, 'sawtooth', a)), ding: n => { for (let i = 0; i < Math.min(n, 6); i++) { tone(1320, 0.7, 0.2, 'sine', i * 0.24); tone(2640, 0.4, 0.06, 'sine', i * 0.24); } }, buzz: () => { tone(140, 0.55, 0.25, 'sawtooth'); tone(147, 0.55, 0.2, 'sawtooth'); }, sad: () => [392, 370, 349, 294].forEach((f, i) => tone(f, 0.3, 0.2, 'sawtooth', i * 0.24)), win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.45, 0.2, 'triangle', i * 0.13)) };
 const loud = () => role === 'tv' || role === 'host';
 
 // ---------- ticking: clocks, countdowns and moments that change the step
