@@ -31,7 +31,7 @@ const night = new AsyncLocalStorage(), key = () => night.getStore(); // the game
 import {MAX_PLAYERS, MAX_PHRASES, DUO, GAMES, HOST_SCORED, DICE_GAMES, validateScore, canSubmit, normalizePhrase as plain, sig} from '../rules.mjs';
 import {AVATAR_COUNT, collectionOf, normalizeLook, portraitBase, portraitKey} from '../avatars.mjs';
 const IDS = new Set(['players','tiebreak','live','setup','marquee',...GAMES]);
-const SLOTS = 60;
+const SLOTS = 90; // places ever handed out in one game night, people who left included
 const MAX_WRONG = 30; // wrong PINs per home network every 5 minutes (guests on your wifi share this)
 
 class Setup extends Error {}
@@ -157,9 +157,14 @@ function move(w, i, m, now) {
   return 'Bad move';
 }
 const pause = ms => new Promise(r => setTimeout(r, ms));
-// one change at a time, so two taps can't both count
+// one change at a time, so two taps can't both count. A big party all taps at once, so wait in line a good while.
+const LOCK_WAIT = 7000; // ms: thirty taps in a row take a few seconds, and Vercel stops a request at ten or more
 async function locked(fn) {
-  for (let n = 0; ; n++) { if (await redis('SET', key() + ':lock', '1', 'NX', 'PX', '3000')) break; if (n > 16) throw new Setup('Lots of people are tapping at once. Try again.'); await pause(90 + randomInt(80)); }
+  for (const until = Date.now() + LOCK_WAIT; ; ) {
+    if (await redis('SET', key() + ':lock', '1', 'NX', 'PX', '3000')) break;
+    if (Date.now() > until) throw new Setup('Lots of people are tapping at once. Try again.');
+    await pause(60 + randomInt(100));
+  }
   try { return await fn(); } finally { await redis('DEL', key() + ':lock').catch(() => {}); }
 }
 const withWheel = fn => locked(async () => {
@@ -211,7 +216,7 @@ const join = (token, { name, av }) => guests(async (p, all) => {
   const same = here(p).find(i => i !== mine && p.names[i].toLowerCase() === name.toLowerCase());
   if (same !== undefined && (mine !== undefined || all['s:' + same])) return { error: `Someone is already called ${name}. If that’s you, ask the host to tap your name, then “They’re on a new phone”. If not, add a letter or two.` };
   let i = mine ?? same;
-  if (i === undefined) { i = addGuest(p, name, av); if (i < 0) return { error: 'The party is full (16 players).' }; }
+  if (i === undefined) { i = addGuest(p, name, av); if (i < 0) return { error: `The party is full (${MAX_PLAYERS} players).` }; }
   p.names[i] = name; p.av[i] = face(p, av ?? p.av[i], i);
   await redis('HSET', key(), 's:' + i, sha(token));
   return { i, av:p.av[i] };
@@ -355,6 +360,17 @@ const READ = `local m = redis.call('HGETALL', KEYS[1]) local id = '${FIRST}'
 for i = 1, #m, 2 do if m[i] == 'now' then id = m[i + 1] end end
 return { id, m, redis.call('HGETALL', id == '${FIRST}' and ARGV[1] or ARGV[1] .. ':e:' .. id) }`;
 async function readOpen() { const [e, m, all] = await redis('EVAL', READ, '1', EVENTS, ROOT); return { e, events: listEvents(pairs(m)), all: pairs(all) }; }
+// A big party's phones all ask at once, so requests that arrive together share one read of the database.
+// A screen that has just changed something asks for a fresh one, and any change made here drops the shared copy.
+const SHARE_MS = 500; // shorter than the quickest a screen asks (900 ms), so a screen never goes back in time
+let shared = null;
+function readShared(fresh) {
+  if (fresh || !shared || Date.now() - shared.at >= SHARE_MS) {
+    const mine = (shared = { at: Date.now(), read: readOpen() });
+    mine.read.catch(() => { if (shared === mine) shared = null; });
+  }
+  return shared.read;
+}
 const goodDate = d => /^\d{4}-\d\d-\d\d$/.test(d) && !isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
 async function copySetup(from, to) {
   const keep = ['setup', 'phrases', 'questions', 'translations'], had = await redis('HMGET', keyOf(from), ...keep), copy = keep.flatMap((k, i) => (had[i] ? [k, had[i]] : []));
@@ -400,7 +416,8 @@ export default async function handler(req, res) {
   if (!PAIRS.length) return no(503, 'Setup: connect the Upstash database in Vercel, then redeploy.');
   try {
     if (req.method === 'GET') {
-      const { e, events, all } = await readOpen(), docs = {}, plays = {}, seats = [];
+      const asked = new URL(req.url, 'http://x').searchParams;
+      const { e, events, all } = await readShared(asked.has('fresh')), docs = {}, plays = {}, seats = [];
       const on = parse(all.live), live = on?.g + ':';
       for (const [k, v] of Object.entries(all)) {
         if (IDS.has(k) && k !== 'wheel') docs[k] = parse(v);
@@ -415,7 +432,7 @@ export default async function handler(req, res) {
       const me=typeof reader==='string' && reader.length>=16 ? seats.find(i=>all['s:'+i]===sha(reader)) : undefined;
       const last = parse(all.dice), dice = on?.step !== 'dice' ? null : last?.g === on.g && last.r === parse(all[on.g])?.r ? last : { n: 0 };
       const data = { site: SITE, e, events, docs, plays, seats, me:me??-1, tv, dice, wheel: live === 'wheel:' ? shown(parse(all.wheel)) : null, quiz: live === 'quiz:' ? quizNow(all, Date.now()) : null }, h = sha(JSON.stringify(data)).slice(0, 12);
-      const had = new URL(req.url, 'http://x').searchParams.get('h');
+      const had = asked.get('h');
       return res.status(200).json(had === h ? { now: Date.now(), h, same: 1 } : { now: Date.now(), h, ...data });
     }
     if (req.method !== 'POST') return no(405, 'Not allowed');
@@ -423,7 +440,7 @@ export default async function handler(req, res) {
     // a change goes to the game night that screen was showing, even if another one was just opened
     const nights = await readEvents(), id = body.e ?? nights.now;
     if (!body.event && !body.check && !nights.list.some(x => x.id === id)) return no(409, 'That game night was deleted.');
-    return await night.run(keyOf(id), () => write(req, body, nights, { no, ok, reply }));
+    try { return await night.run(keyOf(id), () => write(req, body, nights, { no, ok, reply })); } finally { shared = null; }
   } catch (e) {
     console.error(e.message);
     if (e instanceof Setup) return no(503, e.message);
@@ -479,7 +496,7 @@ async function write(req, body, nights, { no, ok, reply }) {
   if (body.event) { const r = await changeEvent(body.event, nights); return r.error ? no(409, r.error) : ok(r); }
   if (body.guest) {
     const g = body.guest, r = await guests(async (p, all) => {
-      if (g.add) { const n = tidyName(g.add); if (!n) return { error: 'Type a name first.' }; if (here(p).some(i => p.names[i].toLowerCase() === n.toLowerCase())) return { error: `${n} is already on the list.` }; const i = addGuest(p, n); return i < 0 ? { error: 'The party is full (16 players).' } : { i }; }
+      if (g.add) { const n = tidyName(g.add); if (!n) return { error: 'Type a name first.' }; if (here(p).some(i => p.names[i].toLowerCase() === n.toLowerCase())) return { error: `${n} is already on the list.` }; const i = addGuest(p, n); return i < 0 ? { error: `The party is full (${MAX_PLAYERS} players).` } : { i }; }
       if (!Number.isInteger(g.i) || !(g.i in p.names)) return { error: 'That player isn’t on the list.' };
       if (g.name !== undefined) { const n = tidyName(g.name); if (!n) return { error: 'Type a name first.' }; if (here(p).some(i=>i!==g.i && p.names[i].toLowerCase()===n.toLowerCase())) return { error: 'That name is already in use.' };
         p.names[g.i] = n;

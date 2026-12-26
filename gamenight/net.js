@@ -2,7 +2,7 @@
 {
   const API = '/api/state', PK = 'gamenight-pin';
   let pin = ''; try { pin = localStorage.getItem(PK) || ''; } catch {}
-  let writes = 0, inflight = 0, refresh = () => {};
+  let writes = 0, inflight = 0, seen = 0, refresh = () => {}; // seen: how many of our own changes the last answer covered
   const net = (window.net = { host: !!pin, error: '', onchange() {}, onlogout() {}, onplays() {}, plays: {}, seats: [], me: null, quiz: null, dice: null, e: undefined, events: [], wheel: null, off: 0, tv: false, screen: '', link: location.origin, login, logout });
   const setError = e => { if (net.error !== e) { net.error = e; net.onchange(); } };
   async function post(body, p) {
@@ -45,14 +45,16 @@
         const at = writes, sent = Date.now();
         try {
           if (document.hidden && had) return;
-          const r = await fetch(API + (had ? '?h=' + had.h : ''), { cache: 'no-store', headers:{'x-player-token':token, ...(net.screen === 'tv' ? { 'x-screen': 'tv' } : {})} });
+          // after our own change, ask the server to read the database again rather than share a recent copy
+          const q = [had && 'h=' + had.h, writes !== seen && 'fresh=1'].filter(Boolean).join('&');
+          const r = await fetch(API + (q ? '?' + q : ''), { cache: 'no-store', headers:{'x-player-token':token, ...(net.screen === 'tv' ? { 'x-screen': 'tv' } : {})} });
           let j = await r.json().catch(() => ({}));
           if (j.same && had) j = { ...had, now: j.now };
           if (!r.ok || !j.docs) throw new Error(j.error || 'Can’t reach the scoreboard. Trying again…');
           setError(''); net.off = j.now - (sent + Date.now()) / 2;
           if (j.site) net.link = 'https://' + j.site;
           if (at !== writes || inflight) { had = null; queued = true; return; }
-          had = j; net.e = j.e; net.events = j.events || [];
+          seen = at; had = j; net.e = j.e; net.events = j.events || [];
           // Update the complete snapshot before notifying either subscriber.
           net.plays = j.plays || {}; net.seats = j.seats || []; net.tv = !!j.tv; net.me=Number.isInteger(j.me)?j.me:null;
           net.wheel = j.wheel || null; net.quiz = j.quiz || null; net.dice = j.dice || null;

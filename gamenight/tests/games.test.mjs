@@ -7,9 +7,9 @@ import {GAMES,rankRows,cupBracket,beatIndex,drawTwoTeams,validateScore,VIDEO_SEC
 import {lock,unlock,tidyCode} from '../lock.mjs';
 useMemory();
 const {default:handler,BANK}=await import('../api/state.mjs');
-async function api(body,pin=''){
+async function api(body,pin='',url='/api/state'){
   let code=200,data;
-  await handler({method:body?'POST':'GET',body,url:'/api/state',headers:{'x-pin':pin}},{
+  await handler({method:body?'POST':'GET',body,url,headers:{'x-pin':pin}},{
     setHeader(){},status(n){code=n;return this},json(d){data=d}
   });
   return {code,data};
@@ -203,4 +203,29 @@ test('the demo shows two boards on the beat, then ends',()=>{
   assert.deepEqual(second,[0,1,2,3,4,5,6,7]);
   assert.equal(demoAt(DEMO_SECONDS-.1).part,'end');
   assert.equal(demoAt(DEMO_SECONDS+.1).part,'over');
+});
+test('thirty people can join at once, and the next one is told the party is full',async()=>{
+  await host({reset:'all'});
+  const rs=await Promise.all(Array.from({length:30},(_,i)=>player(i,{join:{name:'Crowd '+i}})));
+  assert.deepEqual(rs.map(r=>r.data.i).sort((a,b)=>a-b),[...Array(30).keys()]);
+  const late=await player(30,{join:{name:'One more'}});
+  assert.equal(late.code,409);
+  assert.match(late.data.error,/full \(30 players\)/);
+});
+test('phones asking at the same moment share one database read, and nobody sees an old answer after a change',async()=>{
+  const plain=globalThis.fetch;let reads=0;
+  globalThis.fetch=(u,o)=>{if(JSON.parse(o.body)[0]==='EVAL')reads++;return plain(u,o)};
+  try{
+    await host({id:'live',data:{g:'scoop',step:'intro'}});
+    await Promise.all(Array.from({length:30},()=>api()));
+    assert.equal(reads,1);
+    await api(null,'','/api/state?fresh=1');          // a screen that just changed something
+    assert.equal(reads,2);
+    await host({id:'live',data:{g:'scoop',step:'score'}}); // any change drops the shared copy
+    assert.equal((await api()).data.docs.live.step,'score');
+    assert.equal(reads,3);
+    await new Promise(r=>setTimeout(r,600));          // and it goes stale by itself
+    await api();
+    assert.equal(reads,4);
+  }finally{globalThis.fetch=plain}
 });

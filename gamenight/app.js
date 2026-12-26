@@ -1,9 +1,9 @@
 // Mochi Party. One page with three views: a player's phone, the host's phone and the TV.
 // Each view shows a single step at a time; the host moves the night along and everyone else follows.
-import { MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig, DICE_GAMES, VIDEO_SECONDS, VIDEO_SWEEP, VIDEO_ROUNDS, videoRound, videoScore, DEMO_SECONDS, demoAt } from './rules.mjs?v=20261225-70';
-import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-70';
-import { paintPortraits } from './portraits.mjs?v=20261225-70';
-import { unlock, tidyCode } from './lock.mjs?v=20261225-70';
+import { MAX_PLAYERS, MAX_PHRASES, drawTwoTeams, shuffled, beatIndex, distanceInches, cupBracket, validateScore, elapsed, scoreValue, rankRows, drawBalancedTeams, MATCH_CHOICES, sig, DICE_GAMES, VIDEO_SECONDS, VIDEO_SWEEP, VIDEO_ROUNDS, videoRound, videoScore, DEMO_SECONDS, demoAt } from './rules.mjs?v=20261225-71';
+import { collections, collectionOf, portraitName, AVATAR_COUNT, fields, palettes, styleFields, hasFrames, hasHeadwear, normalizeLook, originalLook, portraitBase, portraitKey } from './avatars.mjs?v=20261225-71';
+import { paintPortraits } from './portraits.mjs?v=20261225-71';
+import { unlock, tidyCode } from './lock.mjs?v=20261225-71';
 const net = window.net, $ = i => document.getElementById(i);
 const E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const COUNT = 'count', TIME = 'time', MATCH = 'match', WHEEL = 'wheel', QUIZ = 'quiz', DISTANCE = 'distance', DUEL = 'duel';
@@ -60,7 +60,7 @@ const LIB = [
   { id: 'hum', c: 'brain', n: 'Hum That Carol', k: COUNT, duo: 1, u: 'songs', t: 45, how: 'One partner hums Christmas songs. The other guesses the names. Skip any you get stuck on.', need: 'A list of songs to hum' },
   { id: 'wheel', c: 'brain', n: 'Fortune Wheel', k: WHEEL, t: 30, win: 'Most money wins', how: 'Spin the wheel, pick letters and solve the phrase. Take your turns on your own phone.', need: 'Just your phones and the TV' }];
 const DEFAULT = ['scoop', 'stack', 'spoon', 'runway', 'straw', 'match', 'balloon', 'toss', 'candy', 'wheel'];
-const G = Object.fromEntries(LIB.map(g => [g.id, g])), PTS = [5, 3, 2], MAXP = 16, FACES = AVATAR_COUNT, READY = 3400;
+const G = Object.fromEntries(LIB.map(g => [g.id, g])), PTS = [5, 3, 2], MAXP = MAX_PLAYERS, FACES = AVATAR_COUNT, READY = 3400;
 
 // ---------- state: S is the shared night; everything below it is only about this screen
 let S = {}, open = false, GAMES = [], P = [];
@@ -310,7 +310,7 @@ const progress = () => { const g = G[cur()], i = GAMES.indexOf(g); return `Game 
 const url = () => net.link.replace(/^https?:\/\//, '');
 function qr() { try { const c = qrcode(0, 'M'); c.addData(net.link + '/#join'); c.make(); return c.createSvgTag({ cellSize: 4, margin: 16, scalable: true }); } catch { return ''; } }
 const ring = () => `<div class="ring"><svg viewBox="0 0 200 200" aria-hidden="true"><circle r="88" cx="100" cy="100"/><circle id="arc" class="arc" data-own="1" r="88" cx="100" cy="100" pathLength="100" stroke-dasharray="100" stroke-dashoffset="0"/></svg><b id="clock" data-own="1" role="timer">0</b></div>`;
-const lead = (max = 99) => { const { L, n } = totals(); return `<ol class="lead">${L.slice(0, max).map(l => `<li class="${n && l.pl === 1 ? 'first' : ''} ${l.i === me && role !== 'tv' ? 'me' : ''}" data-k="l${l.i}"><i>${n ? l.pl : ''}</i>${pic(l.i)}<span>${E(name(l.i))}</span><b>${l.t}</b></li>`).join('')}</ol>`; };
+const lead = (max = 99) => { const { L, n } = totals(); return `<ol class="lead" style="--r:${Math.ceil(Math.min(L.length, max) / 2)}">${L.slice(0, max).map(l => `<li class="${n && l.pl === 1 ? 'first' : ''} ${l.i === me && role !== 'tv' ? 'me' : ''}" data-k="l${l.i}"><i>${n ? l.pl : ''}</i>${pic(l.i)}<span>${E(name(l.i))}</span><b>${l.t}</b></li>`).join('')}</ol>`; };
 const rankList = (g, R) => `<ol class="rank">${R.map(r => `<li data-k="${r.k}" class="${r.pl === 1 && r.pts ? 'first' : ''}"><i>${r.pl ? ord(r.pl) : '—'}</i>${faces(r)}<span>${E(label(r))}<small>${E(words(g, r.v))}</small></span><b>+${r.pts}</b></li>`).join('')}</ol>`;
 const demo = (g, motion=true) => `<picture class="demo-pic">${motion?`<source media="(prefers-reduced-motion: reduce)" srcset="art/${g}.jpg"><img src="art/${g}.webp" alt="Animated example of ${E(G[g]?.n || 'the Christmas party')}" data-fallback="art/${g}.jpg">`:`<img src="art/${g}.jpg" alt="Example of ${E(G[g]?.n || 'the Christmas party')}" loading="lazy">`}</picture>`;
 const art = (g, c = '', motion=true) => g==='wheel' ? `<div class="art wheel-preview">${wheelDisc()}</div>` : `<div class="art ${c} ${landscape(g)?'wide-demo':''} ${motion?'animated-art':''}">${demo(g,motion)}</div>`;
@@ -1117,7 +1117,7 @@ function stageTv(s) {
   if(s==='results'&&x.k==='race')return stageBox(`<p class="lab">${x.n}</p><h1>${teamName(+ranked(g)[0].k[1])} wins!</h1>${teamBoard(g)}`);
   if (s === 'results') { const R = ranked(g), top = [1, 2, 3].map(p => R.filter(r => r.pl === p && r.pts)), pod = [top[1][0], top[0][0], top[2][0]].map((r, i) => r ? `<div class="pod p${r.pl}" data-k="pd${r.k}">${faces(r)}<b>${E(label(r))}</b><small>${E(words(g, r.v))}</small><div><strong>+${r.pts}</strong></div></div>` : '').join('');
     const shown = new Set([top[1][0], top[0][0], top[2][0]].filter(Boolean).map(r => r.k)), rest = R.filter(r => !shown.has(r.k));
-    return `<div class="res"><h1>${x.n}</h1><div class="pods">${pod || '<p>No winner this time. Everyone gets a point.</p>'}</div>${rest.length ? cast(rest.map(r => `<span data-k="r${r.k}">${faces(r)}<b>${E(label(r))}</b><em class="tally">+${r.pts}</em></span>`), 7) : ''}</div><div class="panel side ${many}"><h2>After ${totals().n} game${totals().n > 1 ? 's' : ''}</h2>${lead()}</div>`; }
+    return `<div class="res"><h1>${x.n}</h1><div class="pods">${pod || '<p>No winner this time. Everyone gets a point.</p>'}</div>${rest.length ? cast(rest.map(r => `<span data-k="r${r.k}">${faces(r)}<b>${E(label(r))}</b><em class="tally">+${r.pts}</em></span>`), 7, rest.length > 18 ? 3 : 2) : ''}</div><div class="panel side ${many}"><h2>After ${totals().n} game${totals().n > 1 ? 's' : ''}</h2>${lead()}</div>`; }
   if(special(s))return olympicStage(s);
   if (s === 'wheel') return tvWheel();
   if (s === 'quiz') return tvQuiz();
@@ -1127,7 +1127,7 @@ function stageTv(s) {
   if (s === 'intro') return g === 'onbeat' && role === 'tv' && demoNow() ? demoStage(demoNow()) : briefTv(g);
   const ready = s === 'ready', done = s === 'score';
   return `<div class="intro game ${done ? 'scoring' : ''}"><h1>${x.n}</h1>${activeSolo(g)?`<div class="solo-turn">${faces(activeSolo(g))}<div><small>Now playing</small><b>${E(label(activeSolo(g)))}</b></div></div>`:''}${ready ? `<b class="three" id="three" data-own="1" data-k="three">3</b>` : done ? `<p class="up" data-k="up">${timeUp() ? 'Time’s up!' : 'Scores, please'}</p><p class="how">${g==='candles'?'Take turns. Count the candles you blew out with one shout.':g==='march'?'Freeze and measure your distance in inches. Inside counts as 0 inches.':'Enter your score on your phone. The host checks every one.'}</p>` : `<div data-k="ring">${ring()}</div>`}
-  ${cast(crew.map(r => { const t = state(g, r.k); return `<span data-k="${r.k}" class="${t}">${faces(r)}<b>${E(label(r))}</b>${t === 'ok' ? ic('check') : t === 'sent' ? '<em>sent</em>' : t === 'give' ? '<em>gave up</em>' : ''}</span>`; }))}</div>${frame(g)}`;
+  ${cast(crew.map(r => { const t = state(g, r.k); return `<span data-k="${r.k}" class="${t}">${faces(r)}<b>${E(label(r))}</b>${t === 'ok' ? ic('check') : t === 'sent' ? '<em>sent</em>' : t === 'give' ? '<em>gave up</em>' : ''}</span>`; }), 5, P.length > 16 ? 3 : 2)}</div>${frame(g)}`;
 }
 // the TV before each game: what it is, the steps, how to win, who's playing and how to join
 function briefTv(g) {
@@ -1136,9 +1136,9 @@ function briefTv(g) {
   // size the name to sit on two lines; very long names get three
   const two = Math.min(...words.map((_, i) => Math.max(words.slice(0, i + 1).join(' ').length, words.slice(i + 1).join(' ').length)));
   const w = two <= 13 ? two : Math.max(...words.map(t => t.length), Math.ceil(x.n.length / 3));
-  const pairs = () => { const R = rows(g); return `<div class="brief-pairs ${R.length < 4 ? 'roomy' : ''}" style="--n:${R.length > 4 ? Math.ceil(R.length / 2) : R.length}">${R.map(r => `<div data-k="${r.k}">${faces(r)}${r.p.map(i => `<b>${E(name(i))}</b>`).join('')}</div>`).join('')}</div>`; };
-  const n = who(g).length, list = drawn ? (boards ? teamBoard(g) : pairs()) : teams ? '' : cast(who(g).map(i => `<span data-k="p${i}">${pic(i)}<b>${E(name(i))}</b></span>`), square ? 8 : 5, !square && n > 12 ? 3 : 2);
-  return `<div class="brief ${x.how.length > 110 || x.n.length > 18 ? 'long' : x.how.length < 96 ? 'short' : ''} ${square ? 'square' : 'wide'} ${drawn ? 'drawn' : ''} ${drawn && boards && res(g).teams.every(t => t.length < 5) ? 'few' : ''}">
+  const pairs = () => { const R = rows(g); return `<div class="brief-pairs ${R.length < 4 ? 'roomy' : ''}" style="--n:${R.length > 8 ? Math.ceil(R.length / 3) : R.length > 4 ? Math.ceil(R.length / 2) : R.length}">${R.map(r => `<div data-k="${r.k}">${faces(r)}${r.p.map(i => `<b>${E(name(i))}</b>`).join('')}</div>`).join('')}</div>`; };
+  const n = who(g).length, list = drawn ? (boards ? teamBoard(g) : pairs()) : teams ? '' : cast(who(g).map(i => `<span data-k="p${i}">${pic(i)}<b>${E(name(i))}</b></span>`), square ? 8 : 5, n > 16 || (!square && n > 12) ? 3 : 2);
+  return `<div class="brief ${who(g).length > 16 ? 'lots' : ''} ${x.how.length > 110 || x.n.length > 18 ? 'long' : x.how.length < 96 ? 'short' : ''} ${square ? 'square' : 'wide'} ${drawn ? 'drawn' : ''} ${drawn && boards && res(g).teams.every(t => t.length < 5) ? 'few' : ''}">
     <section class="brief-info"><div class="brief-meta"><p>${progress()}</p>${roundDetails(g)}</div><h1 style="--w:${w}">${x.n}</h1>
       ${steps.length > 1 ? `<ol class="brief-how">${steps.map(t => `<li>${t}</li>`).join('')}</ol>` : `<p class="brief-how">${x.how}</p>`}
       <p class="brief-win">${ic('cup')}<span>${winText(g)}</span></p>${g === 'onbeat' ? `<div class="brief-acts">${videoMode() ? videoReady() : ''}${btn('tvdemo', 'Watch a demo', 'soft vdemo')}</div>` : ''}</section>
@@ -1149,7 +1149,7 @@ function briefTv(g) {
 }
 function tvWheel() {
   const w = wheelOn(), sp = spinning(w), ld = landing(w), v = w && seen(w), pods = (a, b) => (w ? w.order.map((i, k) => [i, k]).filter(([, k]) => k % 2 === a).map(([i, k]) => `<div data-k="q${i}" class="${w.phase !== 'solved' && k === v.turn ? 'on' : ''} ${w.out.includes(i) ? 'out' : ''} ${w.phase === 'solved' && w.msg?.k === 'solved' && w.msg.i === i ? 'on' : ''}">${sideFaces(w, i)}<span><em>${E(sideName(w, i))}</em><strong>${cash(v.cash[i])}</strong></span></div>`).join('') : '');
-  const n = w ? w.order.length : 0, size = w?.teams ? 'team' : n > 8 ? 's' : n > 6 ? 'm' : 'l';
+  const n = w ? w.order.length : 0, size = w?.teams ? 'team' : n > 16 ? 's xs' : n > 8 ? 's' : n > 6 ? 'm' : 'l';
   return `<div class="show ${sp || ld ? 'cam' : ''} ${w?.phase === 'solved' && w.msg?.k === 'solved' ? 'won' : ''}">
   <div class="board">${BULBS(1500, 610, 54)}${wall(w, 13, 4)}<div class="ledge"><b>${w ? E(w.hint || 'Phrase ' + w.num) : 'Fortune Wheel'}</b><span>${w ? E(sayW(w)) : 'Get ready to spin'}</span>${w ? clockW(w) : ''}</div></div>
   ${w ? usedW(w) : ''}<div class="pods2 left ${size}">${pods(0)}</div><div class="pods2 right ${size}">${pods(1)}</div>

@@ -318,3 +318,101 @@
 :is(#tv,.tvp) .demo-card p{max-width:1300px;font:700 52px/1.35 var(--b);text-wrap:balance}
 .demo[data-part=intro] .demo-card.first,.demo[data-part=end] .demo-card.last{display:grid}
 @keyframes demo-pop{from{transform:scale(.86)}}
+
+/* ---------- big parties: the rules below only start at 17 people, so smaller nights look as before */
+/* starting screen */
+:is(#tv,.tvp)[data-l=big] .lob:has(.shelf>span:nth-child(17)){grid-template-columns:1fr 360px;padding-top:190px}
+:is(#tv,.tvp)[data-l=big] .shelf:has(>span:nth-child(17)){flex-wrap:wrap;gap:12px 0;min-height:0;padding:18px 20px 14px}
+:is(#tv,.tvp)[data-l=big] .shelf:has(>span:nth-child(17)) span:not(.pic){flex:0 0 calc(100%/15);gap:8px}
+:is(#tv,.tvp) .shelf:has(>span:nth-child(17)) b{font-size:18px}
+:is(#tv,.tvp)[data-l=center] .shelf:has(>span:nth-child(17)){grid-template:repeat(3,auto)/repeat(5,minmax(0,1fr)) 400px repeat(5,minmax(0,1fr));row-gap:12px;align-content:center}
+:is(#tv,.tvp)[data-l=center] .shelf:has(>span:nth-child(17)) .pic{width:96px;height:96px}
+[data-l=center] .shelf:has(>span:nth-child(17))>span{grid-row:1}
+[data-l=center] .shelf:has(>span:nth-child(17))>span:nth-child(n+11){grid-row:2}
+[data-l=center] .shelf:has(>span:nth-child(17))>span:nth-child(n+21){grid-row:3}
+[data-l=center] .shelf:has(>span:nth-child(17))>span:nth-child(10n+1){grid-column:5}
+[data-l=center] .shelf:has(>span:nth-child(17))>span:nth-child(10n+2){grid-column:7}
+[data-l=center] .shelf:has(>span:nth-child(17))>span:nth-child(10n+3){grid-column:4}
+[data-l=center] .shelf:has(>span:nth-child(17))>span:nth-child(10n+4){grid-column:8}
+[data-l=center] .shelf:has(>span:nth-child(17))>span:nth-child(10n+5){grid-column:3}
+[data-l=center] .shelf:has(>span:nth-child(17))>span:nth-child(10n+6){grid-column:9}
+[data-l=center] .shelf:has(>span:nth-child(17))>span:nth-child(10n+7){grid-column:2}
+[data-l=center] .shelf:has(>span:nth-child(17))>span:nth-child(10n+8){grid-column:10}
+[data-l=center] .shelf:has(>span:nth-child(17))>span:nth-child(10n+9){grid-column:1}
+[data-l=center] .shelf:has(>span:nth-child(17))>span:nth-child(10n+10){grid-column:11}
+:is(#tv,.tvp)[data-l=wall] .shelf:has(>span:nth-child(17)){grid-template-columns:repeat(10,minmax(0,1fr));gap:14px 8px;padding:20px!important}
+:is(#tv,.tvp)[data-l=wall] .shelf:has(>span:nth-child(17)) .pic{width:88px;height:88px}
+:is(#tv,.tvp)[data-l=wall] .shelf:has(>span:nth-child(17)) b{font-size:20px}
+
+/* how to play, before each game */
+.brief.lots.square{grid-template-rows:424px 440px}
+.brief.lots.square:not(.drawn) .brief-join{gap:14px}.brief.lots.square:not(.drawn) .brief-join svg{width:272px;height:272px}
+:is(#tv,.tvp) .brief.lots.wide:not(.drawn){grid-template-columns:768px 656px 272px;grid-template-rows:328px 536px}
+.brief.lots.wide:not(.drawn) .brief-art{grid-area:1/2}.brief.lots.wide:not(.drawn) .brief-join{grid-area:1/3}.brief.lots.wide:not(.drawn) .brief-who{grid-area:2/2/3/4}
+.brief.lots.wide:not(.drawn) .brief-join svg{width:204px;height:204px}.brief.lots.wide:not(.drawn) .brief-join b{font-size:28px}.brief.lots.wide:not(.drawn) .brief-join p{font-size:19px}
+.brief.lots:not(.drawn) .brief-who .cast.rows3{row-gap:8px}.brief.lots:not(.drawn) .brief-who .cast.rows3 b{--f:21px}
+:is(#tv,.tvp) .brief.lots.square:not(.drawn) .brief-who .cast.rows3 .pic{width:66px;height:66px}
+:is(#tv,.tvp) .brief.lots.wide:not(.drawn) .brief-who .cast.rows3 .pic{width:80px;height:80px}
+/* teams already drawn */
+.brief.lots.wide.drawn{grid-template-rows:576px 288px}.brief.lots.square.drawn{grid-template-rows:560px 304px}
+.brief.lots.wide.drawn .brief-join svg{width:180px;height:180px}
+.brief.lots .brief-pairs{gap:10px}.brief.lots .brief-pairs>div{padding:8px 6px}.brief.lots .brief-pairs .faces{margin-bottom:6px}.brief.lots .brief-pairs b{font-size:20px}
+:is(#tv,.tvp) .brief.lots .brief-pairs .pic{width:64px;height:64px}
+:is(#tv,.tvp) .brief.lots.drawn .race-teams>section{gap:4px 10px;padding:14px 16px}
+:is(#tv,.tvp) .brief.lots.drawn .race-teams h3{font-size:28px}
+:is(#tv,.tvp) .brief.lots.drawn .race-teams section div{font-size:22px;gap:10px}
+:is(#tv,.tvp) .brief.lots.drawn .race-teams section div>span:last-child{-webkit-line-clamp:1}
+:is(#tv,.tvp) .brief.lots.drawn .race-teams .pic{width:40px;height:40px}
+:is(#tv,.tvp) .brief.lots.drawn .race-teams:is(.n3,.n4)>section{gap:2px}
+:is(#tv,.tvp) .brief.lots.drawn .race-teams.n3 .pic{width:34px;height:34px}
+
+/* team race: several columns in each team */
+:is(#tv,.tvp) .olympic-tv .race-teams:has(section>div:nth-of-type(9)){width:100%;max-width:1700px}
+:is(#tv,.tvp) .olympic-tv .race-teams:has(section>div:nth-of-type(9))>section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px;padding:24px 28px;align-content:start}
+:is(#tv,.tvp) .olympic-tv .race-teams:has(section>div:nth-of-type(9)) h3{grid-column:1/-1;margin:0}
+:is(#tv,.tvp) .olympic-tv .race-teams:has(section>div:nth-of-type(9)) section div{font-size:24px;gap:10px;min-width:0}
+:is(#tv,.tvp) .olympic-tv .race-teams:has(section>div:nth-of-type(9)) .pic{width:48px;height:48px;flex:none}
+
+/* players under the clock while a game is on */
+:is(#tv,.tvp) .game:has(.cast>span:nth-child(17)) .ring,:is(#tv,.tvp) .game:has(.cast.rows3) .ring{width:310px;height:310px}
+:is(#tv,.tvp) .game:has(.cast.rows3) .ring b{font-size:120px}
+.game:has(.cast.rows3){gap:20px}
+.game .cast.rows3{row-gap:8px}.game .cast.rows3 b{--f:18px}.game .cast.rows3 em{font-size:16px}
+:is(#tv,.tvp) .game .cast.rows3 .pic{width:58px;height:58px}
+:is(#tv,.tvp) .game .cast.rows3 .faces.n2 .pic{width:48px;height:48px}:is(#tv,.tvp) .game .cast.rows3 .faces.n3 .pic{width:40px;height:40px}
+
+/* results: everyone else in three short rows, and the scores in two columns */
+.res:has(.cast.rows3){gap:22px}.res .cast.rows3{row-gap:10px}.res .cast.rows3 b{--f:19px;-webkit-line-clamp:1}
+:is(#tv,.tvp) .res .cast.rows3 .pic{width:56px;height:56px}
+:is(#tv,.tvp) .res:has(.cast.rows3) .pod .pic{width:128px;height:128px}
+.res:has(.cast.rows3) .pod.p1>div{height:195px}.res:has(.cast.rows3) .pod.p2>div{height:145px}.res:has(.cast.rows3) .pod.p3>div{height:100px}
+.side.many .lead:has(li:nth-child(17)){grid-auto-flow:column;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(var(--r),minmax(0,1fr));column-gap:8px}
+:is(#tv,.tvp) .side.many .lead:has(li:nth-child(17)) li{gap:8px;padding:2px 10px 2px 4px}
+:is(#tv,.tvp) .side.many .lead:has(li:nth-child(17)) .pic{width:38px;height:38px}
+.side.many .lead:has(li:nth-child(17)) i{width:30px;font-size:17px}.side.many .lead:has(li:nth-child(17)) :is(span:not(.pic),b){font-size:21px}
+
+/* a tie with a crowd in it */
+.duel .crowd:has(>span:nth-child(9)){justify-content:center;max-width:1700px}.duel .crowd:has(>span:nth-child(9)) span:not(.pic){width:190px}
+:is(#tv,.tvp) .duel .crowd:has(>span:nth-child(9)) .pic{width:140px;height:140px}.duel .crowd:has(>span:nth-child(9)) b{font-size:28px}
+.duel:has(.crowd>span:nth-child(17)){gap:24px}.duel .crowd:has(>span:nth-child(17)){gap:14px 8px}.duel .crowd:has(>span:nth-child(17)) span:not(.pic){width:130px}
+:is(#tv,.tvp) .duel .crowd:has(>span:nth-child(17)) .pic{width:90px;height:90px}.duel .crowd:has(>span:nth-child(17)) b{font-size:20px}
+:is(#tv,.tvp) :is(.pod,.res .cast) .faces:has(>.pic:nth-child(4)){flex-wrap:wrap;justify-content:center;max-width:100%;row-gap:6px;padding-left:12px}
+:is(#tv,.tvp) .pod .faces:has(>.pic:nth-child(4))>.pic{width:72px;height:72px;margin-left:-12px}
+:is(#tv,.tvp) .pod .faces:has(>.pic:nth-child(9))>.pic{width:56px;height:56px}
+:is(#tv,.tvp) .res .cast .faces:has(>.pic:nth-child(4))>.pic{width:44px;height:44px;margin-left:-10px}
+
+/* quiz */
+:is(#tv,.tvp) .quiz:has(.cast>span:nth-child(17)) .tile em{max-width:340px;gap:4px 0}
+:is(#tv,.tvp) .quiz:has(.cast>span:nth-child(17)) .tile .pic{width:32px;height:32px;margin-left:-7px;box-shadow:0 0 0 2px #fff}
+:is(#tv,.tvp) .quiz:has(.cast>span:nth-child(17)) .cast{row-gap:10px}
+:is(#tv,.tvp) .quiz:has(.cast>span:nth-child(17)) .cast .pic{width:58px;height:58px}
+.quiz:has(.cast>span:nth-child(17)) .cast b{--f:19px}
+
+/* Fortune Wheel: two tight columns of players on each side */
+.pods2.xs{gap:4px;height:364px}.pods2.xs>div{height:42px;padding:2px 12px 2px 5px;gap:8px;border-radius:14px;min-width:0}
+:is(#tv,.tvp) .pods2.xs .pic{width:34px;height:34px}
+.pods2.xs span:not(.pic){display:flex;align-items:baseline;justify-content:space-between;gap:6px;min-width:0}
+.pods2.xs em{min-width:0;font-size:18px}.pods2.xs strong{flex:none;font-size:19px}
+/* big teams overlap their faces more so they all fit on the card */
+:is(#tv,.tvp) .pods2.team .faces:has(>.pic:nth-child(9)) .pic{width:38px;height:38px}
+:is(#tv,.tvp) .pods2.team .faces:has(>.pic:nth-child(9)) .pic+.pic{margin-left:-12px}

@@ -581,3 +581,9 @@ a.link{text-align:center;color:var(--ink2)}
 .vtally .lives{margin-left:10px;font-size:22px}
 .steps-three.halves{grid-template-columns:1fr 1fr}
 .dock .btn.vmiss{min-height:84px;font-size:24px}
+
+/* a whole wheel team: the faces gather into a small block instead of one long row */
+:is(.rank,.line,.mate) .faces:has(>.pic:nth-child(5)){flex-wrap:wrap;justify-content:center;row-gap:3px;max-width:129px;padding-left:9px}
+:is(.rank,.line,.mate) .faces:has(>.pic:nth-child(5))>.pic,.cash.by-team .faces:has(>.pic:nth-child(5))>.pic{width:30px;height:30px;margin-left:-9px}
+.cash.by-team:has(.faces>.pic:nth-child(5)){grid-template-columns:repeat(2,minmax(0,1fr))}
+.cash.by-team .faces:has(>.pic:nth-child(5)){flex-wrap:wrap;row-gap:3px;padding-left:9px}

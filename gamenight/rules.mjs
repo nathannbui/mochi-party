@@ -1,6 +1,6 @@
 // Shared, deterministic game rules. Used by both the UI and the score endpoint.
 export { AVATAR_COUNT } from './avatars.mjs';
-export const MAX_PLAYERS = 16;
+export const MAX_PLAYERS = 30;
 export const MAX_COUNT = 999;
 export const MATCH_CHOICES = [0, 1, 2, 3, 5]; // a unique five-item permutation can't have exactly four matches
 export const RACES = new Set(['icefish','relay']);

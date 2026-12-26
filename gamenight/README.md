@@ -25,7 +25,7 @@ Do steps 3 and 4 above, then run `npx vercel --prod` again.
 
 1. **TV:** open the link on the TV or a laptop plugged into it, and choose **This is the TV**.
 2. **Your phone:** open the link, choose **I'm the host** and enter the PIN. Tap **I’m playing too** if you are.
-3. **Everyone else:** scan the code on the TV, type a name and pick a character. People can share a human character, but everyone needs their own name. Everyone gets a short entrance on the TV, one after another. For someone without a phone, tap **Add player** on the host's phone; the box stays open so you can add several.
+3. **Everyone else:** scan the code on the TV, type a name and pick a character. People can share a human character, but everyone needs their own name. Everyone gets a short entrance on the TV, one after another. For someone without a phone, tap **Add player** on the host's phone; the box stays open so you can add several. Up to 30 people can play in a game night. With more than 16, the TV uses smaller faces and more rows so everyone fits.
 4. Tap **Start game night**. From there the yellow button at the bottom is always the next step. **TV screen** in the menu shows whether the TV is connected and how to connect it.
 
 Only the host approves scores. Until then, players can fix what they sent. **Ask again** sends a score back to them. If someone never sends one, **Finish without** counts it as 0, with an undo.
